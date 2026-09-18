@@ -1,0 +1,23 @@
+:root {
+  --color-background: #ffffff;
+  --color-surface: #f5f5f5;
+  --color-surface-muted: #eeeeee;
+  --color-border: #d5d5d5;
+  --color-border-strong: #8a8a8a;
+  --color-text: #191919;
+  --color-text-muted: #707070;
+  --color-disabled: #aaaaaa;
+  --color-backdrop: rgb(0 0 0 / 38%);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  --radius-control: 4px;
+  --radius-surface: 6px;
+  --border-width: 1px;
+  --app-width: 480px;
+}
