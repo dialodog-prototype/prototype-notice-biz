@@ -4,6 +4,12 @@ import { webcrypto } from "node:crypto";
 import { createAppNoticeScreen, createAppNoticeOverlays, createAppReportHome } from "../src/features/notice/app.js";
 import { isNoticeDraftExpired, upsertNoticeDraft, NOTICE_DRAFT_TTL } from "../src/shared/services/notice-draft-service.js";
 import { createNoticeState } from "../src/features/notice/notice-state.js";
+import { loadNotices } from "../src/shared/storage/notice-storage.js";
+import {
+  createNoticePushNotifications,
+  loadNoticePushNotifications,
+  NOTICE_PUSH_STORAGE_KEY,
+} from "../src/shared/storage/notice-push-storage.js";
 import { readdirSync, readFileSync, existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 
@@ -35,12 +41,66 @@ test("all project JavaScript imports and HTML entrypoint assets resolve", () => 
   }
 });
 
+test("legacy read member IDs are removed while read timestamps remain the single read signal", () => {
+  memory.clear();
+  memory.set("prototype-notice-biz:notices", JSON.stringify([{
+    id: "notice-1",
+    title: "notice",
+    readMemberIds: ["default-member-1"],
+    readAtByMemberId: { "default-member-1": "2026-09-18T00:00:00.000Z" },
+  }]));
+  const [notice] = loadNotices();
+  assert.equal("readMemberIds" in notice, false);
+  assert.equal(notice.readAtByMemberId["default-member-1"], "2026-09-18T00:00:00.000Z");
+  assert.equal("readMemberIds" in JSON.parse(memory.get("prototype-notice-biz:notices"))[0], false);
+});
+
+test("notice push storage keeps sender, recipient, metadata, snapshots, and delivery history", () => {
+  memory.clear();
+  const record = {
+    id: "notice-1",
+    title: "공지 제목",
+    content: "공지 내용",
+    businessId: "default-business-1",
+    businessName: "T홍준 유치원",
+  };
+  createNoticePushNotifications(record, ["default-member-1"], "initial", "2026-09-18T01:00:00.000Z");
+  createNoticePushNotifications(record, ["default-member-1"], "initial", "2026-09-18T01:01:00.000Z");
+  createNoticePushNotifications(record, ["default-member-1"], "resend", "2026-09-18T06:00:00.000Z");
+  const pushes = loadNoticePushNotifications();
+  assert.equal(pushes.length, 2);
+  assert.equal(pushes[0].senderId, record.businessId);
+  assert.equal(pushes[0].recipientId, "default-member-1");
+  assert.equal(pushes[0].title, record.title);
+  assert.equal(pushes[0].body, record.content);
+  assert.equal(pushes[0].metadata.noticeId, record.id);
+  assert.equal(pushes[0].displayedAt, null);
+  assert.equal(pushes[0].openedAt, null);
+  assert.equal(pushes[1].deliveryReason, "resend");
+  assert.ok(memory.has(NOTICE_PUSH_STORAGE_KEY));
+});
+
+test("notice push defaults missing or empty recipients to every member", () => {
+  const record = {
+    id: "notice-all-members",
+    title: "전체 공지",
+    content: "전체 회원 대상",
+    businessId: "default-business-1",
+    businessName: "T홍준 유치원",
+  };
+  memory.clear();
+  assert.equal(createNoticePushNotifications(record, []).length, 23);
+  memory.clear();
+  assert.equal(createNoticePushNotifications(record).length, 23);
+});
+
 test("publishing a resumed draft creates notice and removes the draft", () => {
   const state = fixture(); state.screen = "notice-create";
   state.draft = { title: "notice", content: "body", photos: [] };
   state.drafts = upsertNoticeDraft([], state.draft); state.editingDraftId = state.drafts[0].id;
   click(createAppNoticeScreen(state, () => {}), "submit-app-notice");
   assert.equal(state.notices.length, 1); assert.equal(state.drafts.length, 0);
+  assert.equal(loadNoticePushNotifications().length, 23);
   assert.match(window.destination, /index.html/);
 });
 
@@ -85,7 +145,7 @@ test("App compose hides the optional-content label and count, and limits content
 
 test("date filter applies an exact day and resets", () => {
   const state = fixture();
-  state.notices = [{ id: "a", title: "a", content: "", createdAt: "2026-09-16T12:00:00" }, { id: "b", title: "b", content: "", createdAt: "2026-09-15T12:00:00" }];
+  state.notices = [{ id: "a", title: "a", content: "", status: "sent", createdAt: "2026-09-16T12:00:00" }, { id: "b", title: "b", content: "", status: "sent", createdAt: "2026-09-15T12:00:00" }];
   let node = createAppNoticeScreen(state, () => {});
   const dateInput = find(node, "data-field", "noticeFilterDate");
   dateInput.value = "2026-09-16";
@@ -171,7 +231,7 @@ test("top-level news home and visual record states keep distinct semantic eviden
   assert.equal(reportHome.attrs["data-parent-screen"], undefined);
   assert.equal(find(reportHome, "data-action", "app-navigation-일정"), undefined);
 
-  state.notices = [{ id: "a", title: "notice", content: "", createdAt: new Date().toISOString(), photos: [{ name: "a", previewUrl: "data:image/png;base64,AA" }] }];
+  state.notices = [{ id: "a", title: "notice", content: "", status: "sent", createdAt: new Date().toISOString(), photos: [{ name: "a", previewUrl: "data:image/png;base64,AA" }] }];
   const home = createAppNoticeScreen(state, () => {});
   assert.equal(find(home, "data-action", "open-detail").attrs["data-has-photo"], "true");
 });
@@ -195,4 +255,25 @@ test("unread readers can select eligible members and recheck the latest resend t
   click(overlay, "resend-notice");
   assert.equal(state.resendSelectedMemberIds.length, 0);
   assert.match(state.resendMessage, /최근 4시간/);
+});
+
+test("successful unread-member resend creates a new targeted push delivery", () => {
+  const state = fixture(); state.screen = "notice-detail"; state.selectedId = "notice-1";
+  state.notices = [{
+    id: "notice-1", title: "공지 제목", content: "공지 내용", photos: [], status: "sent",
+    businessId: "default-business-1", businessName: "T홍준 유치원",
+    recipientMemberIds: ["default-member-1"], readAtByMemberId: {},
+    createdAt: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString(),
+  }];
+  state.persist();
+  click(createAppNoticeScreen(state, () => {}), "open-notice-readers");
+  let overlay = createAppNoticeOverlays(state, () => {})[0];
+  findAll(overlay, "data-action", "toggle-resend-member")[0].events.click();
+  overlay = createAppNoticeOverlays(state, () => {})[0];
+  click(overlay, "resend-notice");
+  const [push] = loadNoticePushNotifications();
+  assert.equal(push.deliveryReason, "resend");
+  assert.equal(push.recipientId, "default-member-1");
+  assert.equal(push.title, "공지 제목");
+  assert.equal(push.body, "공지 내용");
 });

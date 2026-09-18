@@ -5,6 +5,7 @@ import { createNotice, validateNotice } from "../../shared/services/notice-servi
 import { upsertNoticeDraft } from "../../shared/services/notice-draft-service.js";
 import { readNoticePhoto } from "../../shared/services/notice-photo-service.js";
 import { DEFAULT_NOTICE_MEMBERS } from "../../shared/constants/default-notice-members.js";
+import { createNoticePushNotifications } from "../../shared/storage/notice-push-storage.js";
 
 function action(text, name, onClick, extra = {}, children = []) {
   const node = el("button", { className: "text-button notice-app__text-action", type: "button", text, dataAction: name, ...extra }, children);
@@ -48,7 +49,7 @@ function monthText(month) {
 
 function header(title, left = null, right = null, home = false, onTitleClick = null) {
   const titleNode = onTitleClick
-    ? el("h1", {}, [action(title, "open-news-type-options", onTitleClick, { className: "text-button notice-app__header-title", dataTargetModal: "news-type-options" }, [el("span", { ariaHidden: "true", text: "⌄" })])])
+    ? el("h1", {}, [action(title, "open-news-type-options", onTitleClick, { className: "text-button notice-app__header-title", dataTargetModal: "news-type-options" }, [el("span", { ariaHidden: "true", text: "▼" })])])
     : el("h1", { text: title });
   return el("header", { className: `notice-app__header${home ? " notice-app__header--home" : ""}`, dataArea: "appHeader" }, [
     home ? null : el("div", { className: "notice-app__header-start" }, [left]),
@@ -237,11 +238,20 @@ function submitCompose(state, render) {
       go("notice-detail.html", { id: notice.id });
     } else {
       const existingDraft = state.editingDraftId ? state.notices.find((item) => item.id === state.editingDraftId) : null;
-      const notice = existingDraft || createNotice(state.draft);
+      const createdNotice = createNotice(state.draft);
+      const notice = existingDraft || createdNotice;
       const now = new Date().toISOString();
-      Object.assign(notice, { title: state.draft.title.trim(), content: state.draft.content.trim(), photos: state.draft.photos.map((photo) => ({ ...photo })), status: "sent", createdAt: notice.createdAt || now, sentAt: now, updatedAt: now });
+      Object.assign(notice, {
+        title: state.draft.title.trim(), content: state.draft.content.trim(), photos: state.draft.photos.map((photo) => ({ ...photo })), status: "sent",
+        businessId: notice.businessId || createdNotice.businessId, businessName: notice.businessName || createdNotice.businessName,
+        recipientMemberIds: notice.recipientMemberIds || createdNotice.recipientMemberIds,
+        createdAt: notice.createdAt || now, sentAt: now, updatedAt: now,
+      });
       if (!existingDraft) state.notices.unshift(notice);
-      try { state.persist(); } catch (error) { if (!existingDraft) state.notices.shift(); throw error; }
+      try {
+        state.persist();
+        createNoticePushNotifications(notice, notice.recipientMemberIds || [], "initial", now);
+      } catch (error) { if (!existingDraft) state.notices.shift(); throw error; }
       go("index.html");
     }
   } catch { reportStorageError(state); render(); }
@@ -332,7 +342,7 @@ function createComposeScreen(state, render) {
 }
 
 function getReaders(notice) {
-  const ids = new Set(notice.readMemberIds || []);
+  const ids = new Set(Object.keys(notice.readAtByMemberId || {}));
   return { read: DEFAULT_NOTICE_MEMBERS.filter((member) => ids.has(member.id)), unread: DEFAULT_NOTICE_MEMBERS.filter((member) => !ids.has(member.id)) };
 }
 
@@ -466,6 +476,7 @@ function createReadersSheet(state, render) {
     latestNotice.sentAtByMemberId = sentAtByMemberId;
     try {
       state.persist();
+      createNoticePushNotifications(latestNotice, selectedMembers.map((member) => member.id), "resend", resentAt);
       state.resendSelectedMemberIds = [];
       state.resendMessage = `${selectedMembers.length}명에게 알림을 재전송했습니다.`;
     } catch {

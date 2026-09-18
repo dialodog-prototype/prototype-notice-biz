@@ -1,5 +1,6 @@
 import { createNotice, validateNotice } from "../../shared/services/notice-service.js";
 import { DEFAULT_NOTICE_MEMBERS } from "../../shared/constants/default-notice-members.js";
+import { createNoticePushNotifications } from "../../shared/storage/notice-push-storage.js";
 import { createAppNoticeScreen, createAppNoticeOverlays } from "./app.js";
 import { upsertNoticeDraft } from "../../shared/services/notice-draft-service.js";
 import { createScheduleTimeForm } from "../../shared/components/schedule-time-form.js";
@@ -203,6 +204,11 @@ function createWebDraftList(state, render) {
       updatedAt: now,
     });
     state.persist();
+    if (status === "sent") {
+      state.notices.filter((notice) => ids.has(notice.id)).forEach((notice) => {
+        createNoticePushNotifications(notice, notice.recipientMemberIds || [], "initial", now);
+      });
+    }
     state.selectedDraftIds = [];
     state.draftSelectionMode = false;
     state.scheduleContext = "";
@@ -314,10 +320,10 @@ function createDetailScreen(state, platform, render) {
 }
 
 function getNoticeReaders(notice) {
-  const readMemberIds = new Set(notice.readMemberIds || []);
+  const readMemberIdSet = new Set(Object.keys(notice.readAtByMemberId || {}));
   return {
-    read: DEFAULT_NOTICE_MEMBERS.filter((member) => readMemberIds.has(member.id)),
-    unread: DEFAULT_NOTICE_MEMBERS.filter((member) => !readMemberIds.has(member.id)),
+    read: DEFAULT_NOTICE_MEMBERS.filter((member) => readMemberIdSet.has(member.id)),
+    unread: DEFAULT_NOTICE_MEMBERS.filter((member) => !readMemberIdSet.has(member.id)),
   };
 }
 
@@ -424,10 +430,13 @@ function createWebCreateScreen(state, render) {
     if (state.validation) return render();
     const status = state.scheduleRequested && state.scheduleAt ? "scheduled" : "sent";
     const existingDraft = state.editingDraftId ? state.notices.find((item) => item.id === state.editingDraftId) : null;
-    const notice = existingDraft || createNotice(state.draft, status);
+    const createdNotice = createNotice(state.draft, status);
+    const notice = existingDraft || createdNotice;
     const now = new Date().toISOString();
     Object.assign(notice, {
       title: state.draft.title.trim(), content: state.draft.content.trim(), photos: state.draft.photos.map((photo) => ({ ...photo })), status,
+      businessId: notice.businessId || createdNotice.businessId, businessName: notice.businessName || createdNotice.businessName,
+      recipientMemberIds: notice.recipientMemberIds || createdNotice.recipientMemberIds,
       createdAt: notice.createdAt || now, sentAt: status === "sent" ? now : notice.sentAt, updatedAt: now,
     });
     if (state.scheduleRequested && state.scheduleAt) {
@@ -436,6 +445,7 @@ function createWebCreateScreen(state, render) {
     }
     if (!existingDraft) state.notices.unshift(notice);
     state.persist();
+    if (status === "sent") createNoticePushNotifications(notice, notice.recipientMemberIds || [], "initial", now);
     navigateTo("index.html", "web");
   });
   const scheduleCheckbox = el("input", { type: "checkbox", checked: state.scheduleRequested, dataField: "noticeSchedule" });
@@ -518,7 +528,7 @@ function createWebNavigation(state, render) {
 
 function createMenuItem(id, label, isActive = false, children = [], onSelect = null) {
   const linkChildren = [el("p", { text: label })];
-  if (children.length) linkChildren.push(el("span", { className: "foldBtn", text: isActive ? "⌃" : "⌄" }));
+  if (children.length) linkChildren.push(el("span", { className: "foldBtn", text: isActive ? "⌃" : "▼" }));
   const link = onSelect
     ? el("button", { className: "menuWrap__link", type: "button", dataAction: "toggle-notice-menu" }, linkChildren)
     : id === "notice"
@@ -651,6 +661,7 @@ function createNoticeReadersModal(state, platform, render) {
     latestNotice.sentAtByMemberId = sentAtByMemberId;
     try {
       state.persist();
+      createNoticePushNotifications(latestNotice, selectedMembers.map((member) => member.id), "resend", resentAt);
       state.resendSelectedMemberIds = [];
       state.resendMessage = `${selectedMembers.length}명에게 알림을 재전송했습니다.`;
     } catch {
@@ -746,7 +757,12 @@ function createForm(state, render) {
     if (state.validation) return render();
     if (state.modal === "notice-edit") Object.assign(state.selected(), { title: state.draft.title.trim(), content: state.draft.content.trim() });
     else { state.notices.unshift(createNotice(state.draft)); state.currentPage = 1; }
-    state.persist(); state.modal = ""; render();
+    state.persist();
+    if (state.modal !== "notice-edit") {
+      const notice = state.notices[0];
+      createNoticePushNotifications(notice, notice.recipientMemberIds || [], "initial", notice.sentAt || notice.createdAt);
+    }
+    state.modal = ""; render();
   });
   return el("form", { className: "form", dataArea: "noticeForm" }, [titleField, contentField, el("footer", { className: "overlay__actions" }, [cancel, save])]);
 }

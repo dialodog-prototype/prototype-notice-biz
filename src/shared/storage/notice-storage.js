@@ -51,15 +51,15 @@ function loadLegacyDrafts() {
 
 function normalizeNotice(record, fallbackStatus = "") {
   const status = record.status || fallbackStatus || (record.scheduledAt ? "scheduled" : "sent");
+  const { readMemberIds: _readMemberIds, ...notice } = record;
   return {
-    ...record,
+    ...notice,
     id: record.id || crypto.randomUUID(),
     status,
     photos: record.photos || [],
     businessId: record.businessId || DEFAULT_NOTICE_BUSINESS.id,
     businessName: record.businessName || DEFAULT_NOTICE_BUSINESS.name,
     recipientMemberIds: Array.isArray(record.recipientMemberIds) ? record.recipientMemberIds : [...DEFAULT_NOTICE_RECIPIENT_MEMBER_IDS],
-    readMemberIds: Array.isArray(record.readMemberIds) ? record.readMemberIds : [],
     readAtByMemberId: record.readAtByMemberId && typeof record.readAtByMemberId === "object" ? record.readAtByMemberId : {},
     updatedAt: record.updatedAt || record.savedAt || record.createdAt || new Date().toISOString(),
     savedAt: status === "draft" ? (record.savedAt || new Date().toISOString()) : record.savedAt,
