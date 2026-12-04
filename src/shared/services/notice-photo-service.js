@@ -1,4 +1,6 @@
 export const NOTICE_PHOTO_LIMIT = 5;
+// Original upload limit. Production compresses each stored photo to at most 1MB.
+// This prototype keeps original previews; see ../../../docs/business-rules.md#photo-storage-and-prototype-scope.
 export const NOTICE_PHOTO_MAX_BYTES = 10 * 1024 * 1024;
 export const NOTICE_PHOTO_SIZE_MESSAGE = "사진은 한 장당 10MB까지 첨부할 수 있습니다. 10MB를 초과한 사진은 제외되었습니다.";
 

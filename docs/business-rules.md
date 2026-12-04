@@ -16,7 +16,7 @@
 - A draft requires non-whitespace title or content, or at least one photo. Disable empty-draft saving on Web and App. Untitled drafts display `제목 없음` only in lists; stored titles and compose inputs remain empty. Publication, including Web bulk publication, requires a trimmed title. Validate the entire bulk selection before changing any record; preserve drafts and selection on failure.
 - Sort notice and draft lists by immutable `createdAt` descending. Resaving changes `savedAt` for seven-day retention, never creation order. Web detail previous/next uses the same ordered status-specific collection. Draft list entries open the populated compose screen directly.
 - Limit notice body input to 1,000 characters on Web and App.
-- A notice supports up to five photos, each at most 10MB (10 × 1024 × 1024 bytes). Videos are not supported. Reject oversized files before reading them, show a toast, and continue attaching eligible files from the same selection up to the remaining capacity.
+- A notice supports up to five photos. Each original attachment may be at most 10MB (10 × 1024 × 1024 bytes); this is the upload-input limit, not the stored-photo size. Videos are not supported. Reject oversized files before reading them, show a toast, and continue attaching eligible files from the same selection up to the remaining capacity. Server storage follows the separate policy below.
 - On Web and App, omit the photo-add control when five photos are attached; render it again after removal leaves fewer than five photos.
 - Compose saves and publications share one in-flight request per page. Repeated activation reuses that request; successful completion remains locked until navigation, and failure unlocks retry while preserving input.
 - Web and App notice lists search published notices by title or body as text is entered. Trim surrounding query whitespace and ignore letter case. An empty query restores all notices; no matches show a search-specific empty state. Web resets pagination when the query changes and paginates the matching collection. Preserve the query during rerenders and platform changes without persisting it.
@@ -26,6 +26,20 @@
 - `readAtByMemberId[membershipId]` is the sole read-status signal and stores each member's first read time; do not persist `readMemberIds`.
 - Drafts, readers, resend eligibility, and photo behavior must preserve their currently confirmed screen-specific policy.
 - Introduce another term only where the product explicitly distinguishes it from `공지사항`; otherwise keep code, storage, and UI terminology consistent.
+
+## Photo storage and prototype scope
+
+### Confirmed product requirements
+
+- The server compresses each notice photo before storing and managing it. Each stored photo must be at most 1MB (1 × 1024 × 1024 bytes), measured from the compressed image file itself, not its original upload size or a Data URL string.
+- The 1MB storage limit does not replace the 10MB original attachment limit. Do not reject an otherwise eligible original solely because it exceeds 1MB.
+- Server integration must enforce the stored-file size limit on the compression result. The compression format, quality, resolution, and processing-failure handling are not implemented by this static prototype.
+
+### Intentional prototype omissions
+
+- This repository has no image-upload backend or server image processing. Server compression and actual managed image storage are outside its static notice-prototype scope.
+- `readNoticePhoto` reads an eligible original as a Data URL for local preview and persistence. Its `size` field is the original file size, not a measured compressed storage size. The prototype's local persistence does not demonstrate the server's 1MB storage guarantee.
+- Keep the confirmed server compression requirement in feature specifications. Do not add client compression, a simulated compression result, or a placeholder backend merely to claim this server requirement is implemented.
 
 ## Member readers and prototype scope
 
