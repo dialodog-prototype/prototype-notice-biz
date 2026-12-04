@@ -26,6 +26,39 @@ project/
 
 ## Structure and routes
 
+### Existing surface map
+
+| Entrypoint → platform module | Screen root | Canonical parent | Entry controls / overlays |
+|---|---|---|---|
+| `public/index.html` → `src/platforms/index.js` | `notice-list` (Web/App) | None | `open-create` → `notice-create`; `open-detail` → `notice-detail`; App `open-notice-drafts` → `notice-drafts` |
+| `public/notice-create.html` → `src/platforms/notice-create.js` | `notice-create` (Web/App) | `notice-list` | `notice-leave-create` and `notice-publish-alert` centered alerts; App photo gallery/viewer |
+| `public/notice-detail.html` → `src/platforms/notice-detail.js` | `notice-detail` (Web/App) | `notice-list` | Web `open-edit` → `notice-edit` screen; App `open-notice-actions` → `notice-actions` sheet, then edit route or delete alert; `open-notice-readers` → `notice-readers` |
+| `public/notice-edit.html?id={noticeId}` → `src/platforms/notice-edit.js` | `notice-edit` (Web/App) | `notice-detail` | Prefilled compose layout; completion/cancel → the same notice detail; dirty cancel opens `notice-leave-create` hosted by `notice-edit` |
+| `public/notice-drafts.html` → `src/platforms/notice-drafts.js` | `notice-drafts` (Web/App) | `notice-list` | `open-notice-draft` → `notice-create`; App deletion alert; Web bulk registration and deletion |
+| `public/report-home.html` → `src/platforms/report-home.js` | `report-home` (App only) | None | Existing surrounding-product empty screen; `news-type-options` selects report or notice home |
+
+| Host and starting state | Trigger and condition | Result | Owner |
+| --- | --- | --- | --- |
+| `notice-list` or `notice-drafts`, Web sidebar | Open 공지 목록 or 임시 보관함 | Opens `notice-list` or `notice-drafts` with the declared Web platform, when supplied | `createWebNavigation` in [notice-renderer.js](../src/features/notice/notice-renderer.js) |
+| `notice-list`, Web or App | Enter or clear search text, or refresh data from another tab | The list shows matching rows, the search empty state, or all published rows. A failed refresh displays the storage error. An active search keeps its input and composition during a same-platform refresh | [Search input](../src/features/notice/notice-search.js), [list renderer](../src/features/notice/notice-renderer.js), [storage observer](../src/features/notice/notice-state.js) |
+| `notice-create`, new or resumed draft | Save a nonempty draft | Opens `notice-drafts` after storage succeeds. A failed save leaves the current inputs and shows the storage error | [Web compose](../src/features/notice/notice-renderer.js), [App compose](../src/features/notice/app.js), [submit handler](../src/features/notice/notice-compose.js) |
+| `notice-create` or `notice-edit` | Cancel, then confirm if the form has unsaved changes | A new compose returns to `notice-list`, a resumed draft returns to `notice-drafts`, and an edit returns to the same `notice-detail`. Closing the leave alert keeps the form values | [Web compose and leave alert](../src/features/notice/notice-renderer.js), [App compose and leave alert](../src/features/notice/app.js) |
+| `notice-create`, immediate registration | Register with a valid title and confirm in `notice-publish-alert` | Shows progress in the open alert. A failed save shows an inline error and allows a retry. Success opens `notice-list` | [Publish handler and alert](../src/features/notice/notice-compose.js), [Web caller](../src/features/notice/notice-renderer.js), [App caller](../src/features/notice/app.js) |
+| `notice-edit`, existing notice | Complete with valid input | Returns to the same `notice-detail` after saving. Invalid input or failed storage keeps the form open | [Edit submit handler](../src/features/notice/notice-compose.js), [Web compose](../src/features/notice/notice-renderer.js), [App compose](../src/features/notice/app.js) |
+| `notice-readers`, one or more eligible unread members selected | Resend | Updates the per-member cooldown and shows success in the overlay. If delivery-record storage fails, the overlay shows an error and keeps the selection for retry | [Web readers](../src/features/notice/notice-renderer.js), [App readers](../src/features/notice/app.js), [storage recovery](../src/shared/storage/notice-storage.js) |
+
+- Notice platform modules call `src/features/notice/notice-renderer.js`; its App branch delegates to `src/features/notice/app.js`. The App-only report module calls `app.js` directly.
+- Every overlay is hosted by the active same-platform screen. Only the photo viewer opened from the gallery uses `data-host-modal="notice-photo-all"`; the gallery remains its direct owner.
+- Message-only leave/delete confirmations use shared alerts. `notice-actions` and `news-type-options` remain contextual action/selection sheets; `notice-readers` is a Web overlay/App bottom sheet.
+- Web and App edit saved notices through the independent `notice-edit.html?id={noticeId}` route. App navigation includes `platform=app`. Each platform reuses its compose layout and labels the save button `완료`.
+- `src/features/notice/notice-state.js` coordinates state and storage observation. Only modules under `src/shared/storage/` access localStorage; `notice-preference-storage.js` owns the remembered notification choice.
+- `notice-compose.js` owns compose submissions and the publish confirmation. `notice-photos.js` coordinates validated attachments and size toasts. Shared services own file limits and shared components own alert and toast structure and timing.
+- `send-notice-now` (Web) and the immediate registration mode of `submit-app-notice` (App) open `notice-publish-alert`. `confirm-publish-notice` performs the single publication.
+- App notice creation keeps the mode switches in `noticeComposeMode` and places a single `submit-app-notice` in the bottom `noticeSendActions` footer. In draft mode, it saves the draft and opens `notice-drafts`.
+- The publish confirmation stays centered on both platforms. Web is an explicit exception to the message-and-buttons-only alert rule and includes `data-field="noticeNotifyOnPublish"` for optional Alimtalk only. App owns this field as an accessible switch in `noticeComposeOptions` beneath the compose body for immediate registration. Its confirmation has no notification input. Both platforms explain mandatory app push independently. Notices have no scheduling menu or route.
+- Both notice lists use `noticeSearch` as the search region and input field. Searching preserves focus and composition input and resets Web pagination. The App shows one list in creation order. Clearing the input restores all published records, and a nonempty query with no matches shows a distinct empty state.
+- The App compose option shows `알림톡 전송` when enabled and `알림톡 미전송` when disabled.
+
 - A distinct product route requires an HTML entrypoint in `public/`, a matching module in `src/platforms/`, and a feature renderer.
 - HTML owns metadata, stylesheet and script links, and only the generic mount: `data-area="appRoot"`. The mount never has `data-screen` or `data-platform`.
 - Platform entry modules own state initialization, active-platform resolution, resize observation, and the first render.
@@ -53,7 +86,6 @@ project/
 - Use shared components for repeatedly used alerts and toasts. Shared components own only the UI skeleton, accessibility, display, and dismissal timing; the feature renderer owns visible copy, actions, navigation, and business logic.
 - Alerts appear at the exact center of both Web and App screens.
 - Toasts appear 32px from the right and 32px from the bottom on Web, and at the exact center of the App screen.
-- Reusable schedule-time forms belong in `src/shared/components/` and own only field structure, input display, and validation presentation. The owning feature supplies time options and handles confirmation, scheduling, navigation, and persistence.
 
 ## Semantic DOM contract
 

@@ -1,10 +1,12 @@
 import { createElement as el } from "../utils/dom.js";
 
-export function createAlert({ modal, title, hostScreen, children = [] }) {
+export function createAlert({ modal, title, platform, hostScreen, hostModal, children = [] }) {
   const dialog = el("section", {
     className: "feedback-alert",
     dataModal: modal,
-    dataHostScreen: hostScreen,
+    dataPlatform: platform,
+    dataHostScreen: hostModal ? null : hostScreen,
+    dataHostModal: hostModal,
     role: "dialog",
     ariaModal: "true",
     ariaLabel: title,

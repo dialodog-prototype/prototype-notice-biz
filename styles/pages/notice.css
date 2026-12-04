@@ -65,7 +65,7 @@
   -webkit-line-clamp: 2;
 }
 
-.notice-record__author {
+.notice-record__read-rate {
   color: var(--color-text-muted);
   font-size: 0.75rem;
 }
@@ -612,59 +612,6 @@
   gap: var(--space-2);
 }
 
-.notice-draft-bulk-actions__schedule {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: 0.8125rem;
-}
-
-.notice-compose__schedule-panel {
-  display: flex;
-  max-width: 860px;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border: var(--border-width) solid transparent;
-  border-radius: var(--radius-surface);
-  background: transparent;
-}
-
-.notice-compose__schedule-panel[data-state="active"] {
-  border-color: var(--color-border-strong);
-  background: var(--color-surface);
-}
-
-.notice-compose__schedule-copy {
-  display: flex;
-  visibility: hidden;
-  gap: var(--space-2);
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--color-text-muted);
-  font: inherit;
-  font-size: 0.8125rem;
-  text-align: left;
-}
-
-.notice-compose__schedule-copy strong {
-  color: var(--color-text);
-}
-
-.notice-compose__schedule-panel[data-state="active"] .notice-compose__schedule-copy {
-  visibility: visible;
-}
-
-.notice-compose__schedule-more {
-  display: grid;
-  width: 24px;
-  height: 24px;
-  margin-left: var(--space-1);
-  place-items: center;
-  color: var(--color-text);
-}
-
 .notice-compose__card {
   display: grid;
   gap: var(--space-5);
@@ -763,41 +710,17 @@
   gap: var(--space-2);
 }
 
-.notice-compose__schedule {
-  display: inline-flex;
-  margin-left: auto;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--color-text);
-  font-size: 0.875rem;
+.notice-publish-alert__option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 20px;
+  font-size: 13px;
+  line-height: 1.6;
 }
 
-.notice-schedule-modal {
-  gap: 0;
-  padding: 0;
-}
-
-.notice-schedule-modal__header {
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-5);
-  border-bottom: var(--border-width) solid var(--color-border);
-}
-
-.notice-schedule-modal__header h2, .notice-schedule-modal__header p {
-  margin: 0;
-}
-
-.notice-schedule-modal__header p {
-  color: var(--color-text-muted);
-  font-size: 0.8125rem;
-}
-
-.notice-schedule-modal .overlay__actions {
-  justify-content: center;
-  padding: var(--space-5);
-}
-
-.notice-schedule-modal .overlay__actions .button {
-  min-width: 140px;
+.notice-publish-alert__option input {
+  flex-shrink: 0;
+  margin-top: 4px;
+  accent-color: var(--color-text);
 }

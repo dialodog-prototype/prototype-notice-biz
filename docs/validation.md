@@ -11,7 +11,11 @@
 1. Remove related unused imports, parameters, functions, constants, and locals.
 2. Run JavaScript syntax and local import/asset resolution checks.
 3. Confirm every affected route renders exactly one active platform root.
-4. Exercise affected actions and applicable empty, invalid, failure, saved, transient, and stale states.
+4. Exercise affected actions and applicable empty, invalid, failure, saved, transient, and concurrent-write states.
 5. Confirm each independent screen, action, target, overlay host, field, state, and entity has non-ambiguous semantic evidence.
 6. Confirm top-level screens have no parent marker, generic mounts have no product identity, visual state has semantic state, and unavailable surrounding UI has no dead action hook.
-7. For persisted mutations, test the latest-data reread and `stale` rerender path where that behavior applies.
+7. For persisted mutations, verify latest-data rereads, last-successful-write behavior, preservation of unrelated records, and failure recovery.
+8. For compose changes, verify mixed-size attachment selections, the exact 10MB boundary, five-photo rendering, attachment batch order, empty-draft disablement, untitled draft round-trips, repeated save/publish activation, Alimtalk preference persistence, mandatory app push, and notice-save success despite notification failure.
+9. Verify immutable creation ordering, status-specific detail navigation, all-or-nothing bulk title validation, reader totals and ordering for the supplied member collection, and missing/exactly-24-hour/over-24-hour per-member resend times. Query uncertain writes before retrying and confirm no duplicate notices or deliveries.
+10. When a flow uses demonstration data or omits a live integration, verify its source comment points to the applicable confirmed policy and prototype-scope documentation. Test member additions/removals and same-name ordering with supplied test collections; do not claim live member-query or external-delivery verification from fixture-based checks.
+11. For notice search, verify title/body matches, surrounding whitespace, case insensitivity, no matches, restored results after clearing the input, published-only results, Web pagination reset, and query preservation across platform/storage rerenders. Check Korean composition and focus while typing. For App publication options, verify the bottom switch and both state labels, remembered preference, absence of an alert input, and the existing confirmation, retry, and mandatory push behavior.

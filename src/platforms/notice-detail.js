@@ -17,4 +17,5 @@ observeActivePlatform((nextPlatform) => {
   render();
 });
 
+state.observeStorage(render);
 render();
