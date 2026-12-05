@@ -3,28 +3,71 @@
 ## General
 
 - Feature code term: `notice`; Korean UI term: `공지사항`.
+- Use `등록` for the user-facing publication operation; do not use `게시` in product copy.
 - State modules own mutable feature state. Services own validation and business rules. Storage modules own all `localStorage` access and stable storage keys.
 - Do not duplicate the same persisted data across storage keys.
 - Preserve validation, persistence, failure, empty, saved, and transient states. Exact visible copy describes user-facing state.
 
 ## Notice CRUD
 
-- Web notice creation is the independent `공지사항 작성` screen. Use `notice-create.html` and `notice-detail.html?id={noticeId}` for the Web create/detail routes.
-- Persist every notice in one collection. Use `status` values `draft`, `scheduled`, and `sent` to distinguish the temporary storage, scheduled sending, and sent notice views; do not use separate persisted collections by notice type.
-- A notice supports up to three photos. Videos are not supported.
+- Web notice creation is the independent `공지사항 등록` screen. Use `notice-create.html` and `notice-detail.html?id={noticeId}` for the Web create/detail routes.
+- Web and App notice editing use the independent `공지사항 수정` screen at `notice-edit.html?id={noticeId}`. Prefill title, content, and photos. Selecting `완료` updates the same notice once and returns to its detail without sending another initial notification. Missing IDs or records show an error and disable saving. Cancel preserves the existing unsaved-change confirmation flow.
+- Persist notices in one collection using `draft` or `sent`. Notice scheduling has no menu, screen, route, or creation flow. Leave legacy stored records untouched, but do not expose them as supported notices. Existing report scheduling is outside this feature.
+- A draft requires non-whitespace title or content, or at least one photo. Disable empty-draft saving on Web and App. Untitled drafts display `제목 없음` only in lists; stored titles and compose inputs remain empty. Publication, including Web bulk publication, requires a trimmed title. Validate the entire bulk selection before changing any record; preserve drafts and selection on failure.
+- Sort notice and draft lists by immutable `createdAt` descending. Resaving changes `savedAt` for seven-day retention, never creation order. Web detail previous/next uses the same ordered status-specific collection. Draft list entries open the populated compose screen directly.
+- Limit notice body input to 1,000 characters on Web and App.
+- A notice supports up to five photos. Each original attachment may be at most 10MB (10 × 1024 × 1024 bytes); this is the upload-input limit, not the stored-photo size. Videos are not supported. Reject oversized files before reading them, show a toast, and continue attaching eligible files from the same selection up to the remaining capacity. Server storage follows the separate policy below.
+- On Web and App, omit the photo-add control when five photos are attached; render it again after removal leaves fewer than five photos.
+- Compose saves and publications share one in-flight request per page. Repeated activation reuses that request; successful completion remains locked until navigation, and failure unlocks retry while preserving input.
+- Web and App notice lists search published notices by title or body as text is entered. Trim surrounding query whitespace and ignore letter case. An empty query restores all notices; no matches show a search-specific empty state. Web resets pagination when the query changes and paginates the matching collection. Preserve the query during rerenders and platform changes without persisting it.
+- Before publishing from the compose screen, show the centered `공지 알림 전송` confirmation on Web and App with `닫기` and `등록`. Web retains the Alimtalk checkbox in this alert. App places the Alimtalk switch in an options section beneath the body on the immediate-registration compose screen; its confirmation has no notification input. Draft saving and editing do not expose publication options.
+- The optional Alimtalk choice defaults to enabled and is remembered in this browser across visits and platforms. App push is mandatory on publication regardless of the checkbox. Store the optional choice as `alimtalkOnPublish`. Draft saves and edits do not send initial notifications. Publication succeeds when notice persistence succeeds; notification failures must not undo it. This static prototype records delivery requests and does not call external messaging services.
+- App compose supports immediate registration and draft saving. Web draft bulk actions support immediate registration and deletion.
 - `readAtByMemberId[membershipId]` is the sole read-status signal and stores each member's first read time; do not persist `readMemberIds`.
-- Drafts, scheduled sending, readers, resend eligibility, and photo behavior must preserve their currently confirmed screen-specific policy.
+- Drafts, readers, resend eligibility, and photo behavior must preserve their currently confirmed screen-specific policy.
 - Introduce another term only where the product explicitly distinguishes it from `공지사항`; otherwise keep code, storage, and UI terminology consistent.
+
+## Photo storage and prototype scope
+
+### Confirmed product requirements
+
+- The server compresses each notice photo before storing and managing it. Each stored photo must be at most 1MB (1 × 1024 × 1024 bytes), measured from the compressed image file itself, not its original upload size or a Data URL string.
+- The 1MB storage limit does not replace the 10MB original attachment limit. Do not reject an otherwise eligible original solely because it exceeds 1MB.
+- Server integration must enforce the stored-file size limit on the compression result. The compression format, quality, resolution, and processing-failure handling are not implemented by this static prototype.
+
+### Intentional prototype omissions
+
+- This repository has no image-upload backend or server image processing. Server compression and actual managed image storage are outside its static notice-prototype scope.
+- `readNoticePhoto` reads an eligible original as a Data URL for local preview and persistence. Its `size` field is the original file size, not a measured compressed storage size. The prototype's local persistence does not demonstrate the server's 1MB storage guarantee.
+- Keep the confirmed server compression requirement in feature specifications. Do not add client compression, a simulated compression result, or a placeholder backend merely to claim this server requirement is implemented.
+
+## Member readers and prototype scope
+
+### Confirmed product requirements
+
+- At query time, the reader list uses the current business membership, including members added after notice publication and excluding members who have left. Read/unread counts and the read-rate denominator use that same membership scope, not the historical recipient snapshot.
+- Sort both reader groups by guardian name in Korean alphabetical order, then membership creation time ascending for identical names. Use the member's first read time to determine read status.
+- Production publication targets all current members. Before a production resend, recheck current membership, read status, and that member's own last send time.
+
+### Intentional prototype omissions
+
+- This prototype focuses on notice CRUD and its reader/resend interactions. Member CRUD, live member queries, and real external messaging integrations are outside scope; do not add them solely to demonstrate notices.
+- Web and App use the existing `DEFAULT_NOTICE_MEMBERS` demonstration data. Reader lists, counts, rates, and prototype push recipients are based on those fixtures. They do not establish current production membership or successful delivery by an external service.
+- `getNoticeReaders(notice, members)` accepts the supplied member collection so the data source can be replaced during service integration. This pure grouping/sorting logic is implemented; the live query is intentionally omitted.
+- Existing fixtures have distinct guardian names and no membership creation timestamps. Do not invent registration dates. Tests supply members with matching names and real test timestamps to verify the confirmed secondary ordering; the fixture UI does not demonstrate that branch.
+- Keep these confirmed requirements in feature specifications. Record the missing live integration as an intentional prototype limitation, not an unresolved product decision or a removed feature. See the owning source comments in `notice-members-service.js` and `default-notice-members.js`.
 
 ## Latest data and concurrent use
 
 - Treat all persisted data CRUD as potentially concurrent across tabs or devices.
 - Immediately before create, update, delete, resend, or another persisted mutation, read the latest stored data through the storage module. Do not rely only on in-memory screen state.
-- Records that can be updated or deleted carry a comparable current-version value such as `updatedAt` or `revision`; the screen keeps the version it rendered.
-- If the latest record or collection no longer matches the screen's rendered version, return the observable `stale` result instead of overwriting newer data.
-- On `stale`, reload the latest data into feature state, rerender the active screen from that data, and show a clear message that the information changed elsewhere and was refreshed.
+- The last successful write wins for the same notice or draft. Do not reject a save because another tab changed the record.
+- Merge only locally changed or deleted records into the latest collection; preserve unrelated external additions, updates, and deletions. A later save can restore a record deleted elsewhere.
+- Stamp changed records with `updatedAt`. Refresh non-editing screens on same-origin storage events; preserve in-progress form values until the user saves or cancels.
 - In this static prototype, use `localStorage` rereads and same-origin `storage` events to reproduce external changes. The tab that writes must update itself directly because it does not receive its own `storage` event.
-- Policy for preserving or discarding unsaved user input after `stale` must be explicit per mutation; do not invent it.
+- Failed saves keep input and selections available for retry. Notice publication must remain saved when notification persistence fails. For an uncertain write, query persisted results before retrying; keep stable notice IDs and resend attempt timestamps to prevent duplicate operations. Resend persistence failures preserve retry state.
+- Keep the existing registration confirmation dialog mounted during progress, preference changes, and failed-save retries. Update its status and errors in place instead of recreating another confirmation.
+- Show storage-capacity guidance only for `QuotaExceededError`; distinguish blocked storage, unreadable data, and other failures. The previous generic save-failure message alone is not evidence of a quota error.
 
 ## Notice push notifications
 
@@ -32,6 +75,7 @@
 - A record stores the business sender, membership recipient, `notice` notification type, `initial` or `resend` delivery reason, title/body snapshots, notice route metadata, and sent/displayed/opened timestamps.
 - A newly created delivery has `displayedAt: null` and `openedAt: null`. Only clicking its in-app push card in the general prototype may set `openedAt`.
 - The push title is the notice `title`; the push body is the notice `content`.
-- There is no recipient-selection control. Creating an immediately sent notice defaults to every member in `DEFAULT_NOTICE_RECIPIENT_MEMBER_IDS` and creates one initial push record per membership; a missing or empty recipient list also resolves to the full member list.
-- Draft and scheduled records do not create a push until they become sent.
+- There is no recipient-selection control on publication. Always request initial app push for all current members; the optional Alimtalk setting cannot suppress it. Draft saves create no push deliveries.
 - Resending to selected unread members creates a new push record per selected membership and keeps earlier delivery history.
+- Web and App block resending to unread members while 24 hours or less have elapsed since that member's own last send. Missing member send time means immediately eligible; never fall back to notice creation, notice send time, or another member. Recheck eligibility against the latest notice and current membership before resending.
+- All staff share one account and the same permissions; do not introduce staff-specific authorization differences.

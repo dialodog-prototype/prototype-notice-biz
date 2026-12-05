@@ -6,13 +6,17 @@ export function isNoticeDraftExpired(draft, now = Date.now()) {
 }
 
 export function upsertNoticeDraft(drafts, draft, id = "") {
+  const existing = drafts.find((item) => item.id === id);
+  const now = new Date().toISOString();
   const saved = {
+    ...existing,
     id: id || crypto.randomUUID(),
     title: draft.title,
     content: draft.content,
     photos: (draft.photos || []).map((photo) => ({ ...photo })),
     status: "draft",
-    savedAt: new Date().toISOString(),
+    createdAt: existing?.createdAt || draft.createdAt || now,
+    savedAt: now,
   };
   return [saved, ...drafts.filter((item) => item.id !== saved.id && !isNoticeDraftExpired(item))];
 }

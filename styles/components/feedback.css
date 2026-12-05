@@ -53,7 +53,8 @@
   text-align: center;
 }
 
-[data-platform="app"] .feedback-toast {
+[data-platform="app"] .feedback-toast,
+.feedback-toast[data-platform="app"] {
   top: 50%;
   right: auto;
   bottom: auto;

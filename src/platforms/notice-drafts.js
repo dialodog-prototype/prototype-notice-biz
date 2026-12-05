@@ -19,11 +19,12 @@ if (savedMessage) {
 }
 
 function render() {
-  state.refreshDrafts();
+  try { state.refreshDrafts(); }
+  catch { state.storageError = "최신 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요."; }
   state.selectedDraftIds = state.selectedDraftIds.filter((id) => state.drafts.some((draft) => draft.id === id));
   renderNotice(root, state, platform, render);
   if (savedMessage && !hasShownSavedToast) {
-    const toast = createToast({ message: savedMessage, area: "noticeDraftSavedToast", visible: true });
+    const toast = createToast({ message: savedMessage, area: "noticeDraftSavedToast", visible: true, platform });
     root.append(toast);
     showToast(toast, savedMessage, { onDismiss: () => toast.remove() });
     hasShownSavedToast = true;
@@ -35,4 +36,5 @@ function render() {
 
 observeActivePlatform((nextPlatform) => { platform = nextPlatform; render(); });
 window.addEventListener("focus", render);
+state.observeStorage(render);
 render();
