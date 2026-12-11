@@ -95,10 +95,6 @@ function restoreFailedResendTimes(resends, previousRecords, changedById) {
   if (restoredById.size) writeVerifiedCollection(NOTICE_STORAGE_KEY, current.map((notice) => restoredById.get(notice.id) || notice));
 }
 
-export function loadNoticeDrafts() {
-  return loadNotices().filter((notice) => notice.status === "draft");
-}
-
 function loadLegacyDrafts() {
   try {
     const value = JSON.parse(window.localStorage.getItem(NOTICE_DRAFT_STORAGE_KEY) || "[]");
@@ -109,8 +105,8 @@ function loadLegacyDrafts() {
   } catch { return []; }
 }
 
-function normalizeNotice(record, fallbackStatus = "") {
-  const status = record.status || fallbackStatus || (record.scheduledAt ? "scheduled" : "sent");
+function normalizeNotice(record, fallbackStatus) {
+  const status = record.status || fallbackStatus || (record.sentAt ? "sent" : undefined);
   const { readMemberIds: _readMemberIds, ...notice } = record;
   return {
     ...notice,

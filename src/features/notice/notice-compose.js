@@ -3,6 +3,15 @@ import { createAlert } from "../../shared/components/alert.js";
 import { createNotice, validateNotice, hasNoticeDraftValues, noticeSaveErrorMessage } from "../../shared/services/notice-service.js";
 import { upsertNoticeDraft } from "../../shared/services/notice-draft-service.js";
 
+export function clearNoticeTitleError(state, input) {
+  if (!state.validation || !input.value.trim()) return;
+  state.validation = "";
+  input.setAttribute("aria-invalid", "false");
+  const field = input.closest("label");
+  field.dataset.state = "valid";
+  field.querySelector('[data-area="noticeTitleError"]')?.remove();
+}
+
 export function submitNoticeOnce(state, render, operation, onSuccess) {
   if (state.submissionPromise) return state.submissionPromise;
   if (state.photoBusy || state.draftLoadError) return Promise.resolve(false);
@@ -20,7 +29,6 @@ export function submitNoticeOnce(state, render, operation, onSuccess) {
     state.submissionComplete = false;
     state.submissionPromise = null;
     state.storageError = noticeSaveErrorMessage(error);
-    state.storageErrorCode = error?.name || "Error";
     render();
     return false;
   });
@@ -39,9 +47,22 @@ export function saveNoticeDraftOnce(state, render, onSuccess) {
   }, onSuccess);
 }
 
+function renderNoticeTitleError(render) {
+  render();
+  document.querySelector('[data-field="noticeTitle"]')?.focus();
+}
+
 export function saveNoticeEditOnce(state, render, noticeId, onSuccess) {
   state.validation = validateNotice(state.draft);
-  if (state.validation) { render(); return Promise.resolve(false); }
+  if (state.validation) {
+    renderNoticeTitleError(render);
+    return Promise.resolve(false);
+  }
+  if (state.draftLoadError) {
+    state.storageError = state.draftLoadError;
+    render();
+    return Promise.resolve(false);
+  }
   return submitNoticeOnce(state, render, () => {
     const notice = state.notices.find((record) => record.id === noticeId);
     Object.assign(notice, { title: state.draft.title.trim(), content: state.draft.content.trim(), photos: structuredClone(state.draft.photos), updatedAt: new Date().toISOString() });
@@ -52,7 +73,10 @@ export function saveNoticeEditOnce(state, render, noticeId, onSuccess) {
 export function requestNoticePublish(state, render) {
   if (state.submitting || state.submissionComplete || state.photoBusy || state.draftLoadError) return;
   state.validation = validateNotice(state.draft);
-  if (state.validation) { render(); document.querySelector('[data-field="noticeTitle"]')?.focus(); return; }
+  if (state.validation) {
+    renderNoticeTitleError(render);
+    return;
+  }
   state.storageError = "";
   state.modal = "notice-publish-alert";
   render();
@@ -80,44 +104,55 @@ export function publishNoticeOnce(state, render, onSuccess) {
   }, onSuccess);
 }
 
-export function createNoticePublishAlert(state, platform, render, onSuccess) {
-  const checkbox = platform === "web" ? el("input", { type: "checkbox", checked: state.notifyOnPublish, disabled: state.submitting, dataField: "noticeNotifyOnPublish" }) : null;
-  checkbox?.addEventListener("change", () => { state.setNotifyOnPublish(checkbox.checked); render(); });
-  const close = el("button", { className: "button button--secondary", type: "button", text: "닫기", dataAction: "close-publish-notice", disabled: state.submitting });
-  close.addEventListener("click", () => { if (!state.submitting) { state.modal = ""; render(); } });
-  const publish = el("button", { className: "button", type: "button", text: "등록", dataAction: "confirm-publish-notice", disabled: state.submitting || state.submissionComplete, dataState: state.submitting ? "pending" : "idle" });
-  publish.addEventListener("click", () => publishNoticeOnce(state, render, onSuccess));
-  return createAlert({ modal: "notice-publish-alert", title: "공지 알림 전송", platform, hostScreen: state.screen, children: [
+export function createNoticeNotificationConfirmation(state, platform, render, onSuccess, { onResend } = {}) {
+  const resending = Boolean(onResend);
+  const checkbox = resending || platform === "web"
+    ? el("input", { type: "checkbox", checked: state.notifyOnPublish, dataField: "noticeNotifyOnPublish" })
+    : null;
+  checkbox?.addEventListener("change", () => {
+    state.setNotifyOnPublish(checkbox.checked);
+    checkbox.parentElement.dataset.state = checkbox.checked ? "checked" : "unchecked";
+  });
+  const close = el("button", { className: "button button--secondary", type: "button", text: "닫기", dataAction: resending ? "close-resend-notice" : "close-publish-notice" });
+  close.addEventListener("click", () => {
+    if (resending) {
+      state.resendConfirmOpen = false;
+      state.storageError = "";
+    } else state.modal = "";
+    render();
+  });
+  const publish = el("button", { className: "button", type: resending ? "submit" : "button", text: resending ? "재전송" : "등록", dataAction: resending ? "confirm-resend-notice" : "confirm-publish-notice" });
+  const children = [
     el("h2", { text: "공지 알림 전송" }),
-    el("p", { text: "전회원에게 앱 푸시 알림을 요청합니다." }),
-    platform === "web" ? el("label", { className: "notice-publish-alert__option", dataState: state.notifyOnPublish ? "checked" : "unchecked" }, [checkbox, el("span", { text: "알림톡도 함께 전송할게요. (선택)" })]) : null,
-    el("p", { role: "alert", dataArea: "noticePublishPreferenceError", hidden: !state.preferenceError, text: state.preferenceError }),
-    el("p", { role: "alert", dataArea: "noticePublishStorageError", dataErrorCode: state.storageErrorCode || null, hidden: !state.storageError, text: state.storageError }),
-    el("p", { role: "status", dataArea: "noticePublishProgress", dataState: state.submitting ? "pending" : "idle", hidden: !state.submitting, text: "등록 중입니다." }),
-    el("footer", { className: "feedback-alert__actions" }, [close, publish]),
-  ] });
+    el("p", { text: resending ? "선택한 회원에게 앱 푸시 알림을 요청합니다." : "전회원에게 앱 푸시 알림을 요청합니다." }),
+    checkbox ? el("label", { className: "notice-publish-alert__option", dataState: state.notifyOnPublish ? "checked" : "unchecked" }, [checkbox, el("span", { text: "알림톡도 함께 전송할게요. (선택)" })]) : null,
+    el("footer", { className: resending ? "overlay__actions" : "feedback-alert__actions" }, [close, publish]),
+  ];
+  if (!resending) {
+    publish.addEventListener("click", () => publishNoticeOnce(state, render, onSuccess));
+    return createAlert({ modal: "notice-publish-alert", title: "공지 알림 전송", platform, hostScreen: state.screen, children });
+  }
+  const form = el("form", { className: "overlay", dataModal: "notice-resend-form", dataPlatform: platform, dataHostModal: "notice-readers", ariaLabel: "공지 알림 전송" }, children);
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (!state.resendConfirmOpen) return;
+    state.resendConfirmOpen = false;
+    if (onResend(state.notifyOnPublish) === false) {
+      state.resendConfirmOpen = true;
+      state.storageError = state.resendMessage;
+      state.resendMessage = "";
+    }
+    render();
+  });
+  const dialog = el("div", { className: "overlay-backdrop notice-resend-form-host", dataArea: "modalHost", role: "dialog", ariaModal: "true", ariaLabel: "공지 알림 전송", tabIndex: -1 }, [form]);
+  return dialog;
 }
 
 export function updateNoticePublishAlert(dialog, state) {
   const checkbox = dialog.querySelector('[data-field="noticeNotifyOnPublish"]');
   if (checkbox) {
     checkbox.checked = state.notifyOnPublish;
-    checkbox.disabled = state.submitting;
     checkbox.parentElement.setAttribute("data-state", state.notifyOnPublish ? "checked" : "unchecked");
   }
-  dialog.querySelector('[data-action="close-publish-notice"]').disabled = state.submitting;
-  const publish = dialog.querySelector('[data-action="confirm-publish-notice"]');
-  publish.disabled = state.submitting || state.submissionComplete;
-  publish.setAttribute("data-state", state.submitting ? "pending" : "idle");
-  const preferenceError = dialog.querySelector('[data-area="noticePublishPreferenceError"]');
-  preferenceError.hidden = !state.preferenceError;
-  preferenceError.textContent = state.preferenceError;
-  const storageError = dialog.querySelector('[data-area="noticePublishStorageError"]');
-  storageError.hidden = !state.storageError;
-  storageError.textContent = state.storageError;
-  storageError.setAttribute("data-error-code", state.storageErrorCode || "");
-  const progress = dialog.querySelector('[data-area="noticePublishProgress"]');
-  progress.hidden = !state.submitting;
-  progress.setAttribute("data-state", state.submitting ? "pending" : "idle");
-  dialog.setAttribute("aria-busy", String(state.submitting));
+
 }

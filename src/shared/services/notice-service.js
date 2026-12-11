@@ -27,11 +27,13 @@ export function validateNotice(draft) {
   return draft.title.trim() ? "" : "공지 제목을 입력해 주세요.";
 }
 
+export const UNKNOWN_NOTICE_ERROR = "알 수 없는 오류가 발생했습니다. 다시 시도해 주세요.";
+
 export function noticeSaveErrorMessage(error) {
   if (error?.name === "QuotaExceededError") return "브라우저 저장 공간이 부족합니다. 첨부 사진의 용량을 줄인 뒤 다시 시도해 주세요.";
   if (error?.name === "SecurityError") return "브라우저에서 데이터 저장이 차단되었습니다. 저장소 설정을 확인한 뒤 다시 시도해 주세요.";
   if (error instanceof SyntaxError) return "저장된 데이터를 읽지 못했습니다. 데이터 상태를 확인한 뒤 다시 시도해 주세요.";
-  return "저장하지 못했습니다. 잠시 후 다시 시도해 주세요.";
+  return UNKNOWN_NOTICE_ERROR;
 }
 
 export function createNotice(draft) {

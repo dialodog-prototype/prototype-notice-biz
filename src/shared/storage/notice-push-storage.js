@@ -39,16 +39,12 @@ export function saveNoticePushNotifications(records) {
   writeVerifiedCollection(NOTICE_PUSH_STORAGE_KEY, records);
 }
 
-export function createNoticePushNotifications(notice, recipientIds = DEFAULT_NOTICE_RECIPIENT_MEMBER_IDS, deliveryReason = "initial", sentAt = new Date().toISOString()) {
-  return saveNoticePushDeliveries([{ notice, recipientIds, deliveryReason, sentAt }]);
-}
-
 export function saveNoticePushDeliveries(deliveries) {
   if (!deliveries.length) return [];
   const records = loadNoticePushNotifications({ strict: true });
   const created = [];
-  for (const { notice, recipientIds, deliveryReason = "initial", sentAt = new Date().toISOString() } of deliveries) {
-    const batch = buildNoticePushRecords(records, notice, recipientIds, deliveryReason, sentAt);
+  for (const { notice, recipientIds, deliveryReason = "initial", sentAt = new Date().toISOString(), alimtalkRequested = false } of deliveries) {
+    const batch = buildNoticePushRecords(records, notice, recipientIds, deliveryReason, sentAt, alimtalkRequested);
     records.push(...batch);
     created.push(...batch);
   }
@@ -56,7 +52,7 @@ export function saveNoticePushDeliveries(deliveries) {
   return created;
 }
 
-function buildNoticePushRecords(records, notice, recipientIds, deliveryReason, sentAt) {
+function buildNoticePushRecords(records, notice, recipientIds, deliveryReason, sentAt, alimtalkRequested) {
   const resolvedRecipientIds = Array.isArray(recipientIds) && recipientIds.length
     ? recipientIds
     : DEFAULT_NOTICE_RECIPIENT_MEMBER_IDS;
@@ -77,6 +73,7 @@ function buildNoticePushRecords(records, notice, recipientIds, deliveryReason, s
         noticeId: notice.id,
         businessId: notice.businessId,
         targetPath: `notice-detail.html?id=${encodeURIComponent(notice.id)}`,
+        ...(deliveryReason === "resend" ? { alimtalkRequested } : {}),
       },
       sentAt,
     }));

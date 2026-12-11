@@ -18,6 +18,12 @@
 - Use `apply_patch` for ordinary text edits. Do not push to a remote repository unless explicitly requested.
 - Keep `/outputs/` out of Git tracking.
 
+## Product specs and prototype scope
+
+- Specify Web and native App independently. This static HTML/CSS/JavaScript prototype uses separate branches to demonstrate both products because it does not run native App code. Verify each platform's entry, screens, labels, actions, and results in its own branch and against its own product evidence.
+- Keep prototype platform selection and switching out of product specs and screen paths. Viewport changes, `?platform=` overrides, keeping a branch active during navigation, and transferring UI state or browser storage between branches are demonstration mechanics. Verify them under [UI rules](docs/ui-rules.md#prototype-platform-contract) and [validation](docs/validation.md), where applicable.
+- Keep confirmed navigation within each product. Apply a shared product rule only where product evidence or an explicit decision supports it on both platforms. Shared prototype code or state alone does not establish equivalent behavior.
+
 ## Read Before Changing
 
 | Change | Required references |

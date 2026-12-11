@@ -468,13 +468,6 @@
   line-height: 1.7;
 }
 
-.notice-app__error {
-  padding: 8px 20px;
-  color: #333;
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-
 .notice-app__detail-meta {
   display: flex;
   justify-content: space-between;

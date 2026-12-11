@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { hasNoticeDraftValues, isNoticeResendBlocked, sortNoticesByCreation } from "../src/shared/services/notice-service.js";
-import { upsertNoticeDraft, isNoticeDraftExpired } from "../src/shared/services/notice-draft-service.js";
+import { getBulkDraftPublishErrors, upsertNoticeDraft, isNoticeDraftExpired } from "../src/shared/services/notice-draft-service.js";
 import { createNoticeState } from "../src/features/notice/notice-state.js";
 import { saveNoticeDraftOnce, publishNoticeOnce } from "../src/features/notice/notice-compose.js";
 import { NOTICE_STORAGE_KEY, loadNotices, saveNotices } from "../src/shared/storage/notice-storage.js";
@@ -9,6 +9,7 @@ import { NOTICE_PUSH_STORAGE_KEY, saveNoticePushDeliveries } from "../src/shared
 import { selectNoticePhotoFiles, NOTICE_PHOTO_MAX_BYTES } from "../src/shared/services/notice-photo-service.js";
 import { getNoticeReaders, getNoticeReadRate } from "../src/shared/services/notice-members-service.js";
 import { matchesNoticeSearch } from "../src/features/notice/notice-search.js";
+import { canOpenNotice, DELETED_NOTICE_ALERT } from "../src/features/notice/notice-entry.js";
 
 const values = new Map();
 let failWrite = null;
@@ -22,6 +23,52 @@ globalThis.window = {
 const stored = (key) => JSON.parse(values.get(key) || "[]");
 const reset = () => { values.clear(); failWrite = null; };
 const record = (id, extra = {}) => ({ id, title: "Notice", content: "", photos: [], status: "sent", createdAt: "2026-11-25T00:00:00.000Z", ...extra });
+
+test("bulk draft publication reports missing titles and missing or expired drafts independently", () => {
+  reset();
+  const untitled = record("untitled", { title: "  ", status: "draft", savedAt: new Date().toISOString() });
+  const expired = record("expired", { status: "draft", savedAt: "2020-01-01T00:00:00.000Z" });
+  values.set(NOTICE_STORAGE_KEY, JSON.stringify([untitled, expired]));
+  const available = loadNotices({ strict: true });
+  const selected = (ids) => ids.map((id) => available.find((draft) => draft.id === id));
+
+  assert.deepEqual(getBulkDraftPublishErrors(selected(["untitled"])), ["제목을 입력해 주세요."]);
+  assert.deepEqual(getBulkDraftPublishErrors(selected(["deleted", "expired"])), ["삭제된 공지입니다"]);
+  assert.deepEqual(getBulkDraftPublishErrors(selected(["untitled", "expired"])), ["제목을 입력해 주세요.", "삭제된 공지입니다"]);
+  assert.deepEqual(getBulkDraftPublishErrors([{ title: "공지 제목" }]), []);
+});
+
+test("opening a notice checks current storage and keeps the current screen when the target disappeared", () => {
+  reset();
+  const published = record("published");
+  const expired = record("expired", { status: "draft", savedAt: "2020-01-01T00:00:00.000Z" });
+  values.set(NOTICE_STORAGE_KEY, JSON.stringify([published]));
+  const state = createNoticeState();
+  state.screen = "notice-detail";
+  state.selectedId = published.id;
+  let renders = 0;
+  const render = () => { renders += 1; };
+
+  assert.equal(canOpenNotice(state, render, published.id, "sent"), true);
+  values.set(NOTICE_STORAGE_KEY, JSON.stringify([expired]));
+  assert.equal(canOpenNotice(state, render, published.id, "sent"), false);
+  assert.equal(canOpenNotice(state, render, expired.id, "draft"), false);
+  assert.equal(state.modal, DELETED_NOTICE_ALERT);
+  assert.equal(state.screen, "notice-detail");
+  assert.equal(state.selected().id, published.id);
+  assert.equal(renders, 2);
+
+  state.modal = "";
+  values.set(NOTICE_STORAGE_KEY, JSON.stringify([published]));
+  assert.equal(canOpenNotice(state, render, published.id, "draft"), false);
+  assert.equal(state.modal, "");
+  assert.equal(state.storageError, "알 수 없는 오류가 발생했습니다. 다시 시도해 주세요.");
+
+  values.set(NOTICE_STORAGE_KEY, "{");
+  assert.equal(canOpenNotice(state, render, published.id, "sent"), false);
+  assert.equal(state.modal, "");
+  assert.equal(state.storageError, "알 수 없는 오류가 발생했습니다. 다시 시도해 주세요.");
+});
 
 test("notice search matches title or body literally and ignores query whitespace and case", () => {
   const notice = record("search", { title: "운영 안내 Notice", content: "내일 휴무입니다. [일정]" });
@@ -58,6 +105,33 @@ test("cooldown uses only each member's send time and includes exactly 24 hours",
   assert.equal(isNoticeResendBlocked(notice, "missing", now), false);
   assert.equal(isNoticeResendBlocked(notice, "exact", now), true);
   assert.equal(isNoticeResendBlocked(notice, "older", now), false);
+});
+
+test("resend skips members who read, entered cooldown, or left after selection", () => {
+  reset();
+  values.set(NOTICE_STORAGE_KEY, JSON.stringify([record("notice")]));
+  const state = createNoticeState();
+  state.resendSelectedMemberIds = ["read", "blocked", "left", "eligible"];
+  const recentlySent = new Date().toISOString();
+  values.set(NOTICE_STORAGE_KEY, JSON.stringify([record("notice", {
+    readAtByMemberId: { read: recentlySent }, sentAtByMemberId: { blocked: recentlySent },
+  })]));
+  const members = ["read", "blocked", "eligible"].map((id) => ({ id }));
+
+  state.resendToSelectedMembers("notice", members, { alimtalkRequested: true });
+
+  assert.deepEqual(stored(NOTICE_PUSH_STORAGE_KEY).map((push) => push.recipientId), ["eligible"]);
+  assert.equal(stored(NOTICE_PUSH_STORAGE_KEY)[0].metadata.alimtalkRequested, true);
+  assert.equal(state.notices[0].sentAtByMemberId.blocked, recentlySent);
+  assert.equal(state.notices[0].readAtByMemberId.read, recentlySent);
+  assert.equal(state.resendMessage, "");
+  assert.deepEqual(state.resendSelectedMemberIds, []);
+
+  state.resendSelectedMemberIds = ["read", "blocked", "left"];
+  state.resendToSelectedMembers("notice", members);
+  assert.equal(stored(NOTICE_PUSH_STORAGE_KEY).length, 1);
+  assert.equal(state.resendMessage, "재전송할 수 있는 회원이 없습니다.");
+  assert.deepEqual(state.resendSelectedMemberIds, []);
 });
 
 test("reader ordering and rate use the same supplied current membership", () => {

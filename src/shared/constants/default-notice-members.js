@@ -17,7 +17,7 @@ export const DEFAULT_NOTICE_MEMBERS = [
   "강소민", "권도현", "김다인", "김민지", "나준", "남소라", "문가연", "박하나",
   "백서연", "서민호", "송지원", "신유진", "양은우", "오서연", "윤지호", "이서준",
   "임태오", "장하린", "정도윤", "조은서", "최유나", "한지수", "황민서",
-].map((name, index) => ({ id: `default-member-${index + 1}`, name, petNames: PET_NAMES_BY_MEMBER[name] || [] }));
+].map((name, index) => ({ id: `default-member-${index + 1}`, name, petNames: PET_NAMES_BY_MEMBER[name] }));
 
 export const DEFAULT_NOTICE_BUSINESS = {
   id: "default-business-1",

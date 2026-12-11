@@ -20,3 +20,7 @@
 10. When a flow uses demonstration data or omits a live integration, verify its source comment points to the applicable confirmed policy and prototype-scope documentation. Test member additions/removals and same-name ordering with supplied test collections; do not claim live member-query or external-delivery verification from fixture-based checks.
 11. For notice search, verify title/body matches, surrounding whitespace, case insensitivity, no matches, restored results after clearing the input, published-only results, Web pagination reset, and query preservation across platform/storage rerenders. Check Korean composition and focus while typing. For App publication options, verify the bottom switch and both state labels, remembered preference, absence of an alert input, and the existing confirmation, retry, and mandatory push behavior.
 12. Keep the 10MB original attachment check separate from the server's 1MB compressed storage policy. Local Data URLs and original-size metadata do not verify compression. When a real backend is integrated, verify the stored compressed image itself is at most 1 × 1024 × 1024 bytes; do not claim this static prototype has performed that server check.
+
+## Before handing off a product spec
+
+- Review Web and native App paths and Cases independently. Retain confirmed within-product navigation and directly supported common policy. Keep viewport-driven branch switches, URL overrides, cross-branch state, and shared browser storage in prototype verification only.
