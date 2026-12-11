@@ -35,11 +35,10 @@
     min-width: 0;
   }
 
-[data-platform="web"] .web-workspace__header,
-[data-platform="web"] .shell__content,
-[data-platform="web"] .shell__footer {
-  padding-inline: var(--space-6);
-}
+  [data-platform="web"] .web-workspace__header,
+  [data-platform="web"] .shell__content {
+    padding-inline: var(--space-6);
+  }
 
   [data-platform="web"] .web-workspace__header {
     display: flex;

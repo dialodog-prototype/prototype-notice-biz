@@ -1,4 +1,5 @@
 import { DEFAULT_NOTICE_RECIPIENT_MEMBER_IDS } from "../constants/default-notice-members.js";
+import { writeVerifiedCollection } from "./verified-storage.js";
 
 export const NOTICE_PUSH_STORAGE_KEY = "prototype-notice-biz:notice-push-notifications";
 
@@ -21,31 +22,45 @@ function normalizePushNotification(record) {
   };
 }
 
-export function loadNoticePushNotifications() {
+export function loadNoticePushNotifications({ strict = false } = {}) {
   try {
     const parsed = JSON.parse(window.localStorage.getItem(NOTICE_PUSH_STORAGE_KEY) || "[]");
-    return (Array.isArray(parsed) ? parsed : [])
+    if (!Array.isArray(parsed)) throw new Error("Invalid push collection");
+    return parsed
       .filter((record) => record && typeof record === "object")
       .map(normalizePushNotification);
-  } catch {
+  } catch (error) {
+    if (strict) throw error;
     return [];
   }
 }
 
 export function saveNoticePushNotifications(records) {
-  window.localStorage.setItem(NOTICE_PUSH_STORAGE_KEY, JSON.stringify(records));
+  writeVerifiedCollection(NOTICE_PUSH_STORAGE_KEY, records);
 }
 
-export function createNoticePushNotifications(notice, recipientIds = DEFAULT_NOTICE_RECIPIENT_MEMBER_IDS, deliveryReason = "initial", sentAt = new Date().toISOString()) {
-  const records = loadNoticePushNotifications();
+export function saveNoticePushDeliveries(deliveries) {
+  if (!deliveries.length) return [];
+  const records = loadNoticePushNotifications({ strict: true });
+  const created = [];
+  for (const { notice, recipientIds, deliveryReason = "initial", sentAt = new Date().toISOString(), alimtalkRequested = false } of deliveries) {
+    const batch = buildNoticePushRecords(records, notice, recipientIds, deliveryReason, sentAt, alimtalkRequested);
+    records.push(...batch);
+    created.push(...batch);
+  }
+  if (created.length) saveNoticePushNotifications(records);
+  return created;
+}
+
+function buildNoticePushRecords(records, notice, recipientIds, deliveryReason, sentAt, alimtalkRequested) {
   const resolvedRecipientIds = Array.isArray(recipientIds) && recipientIds.length
     ? recipientIds
     : DEFAULT_NOTICE_RECIPIENT_MEMBER_IDS;
   const existingInitialRecipients = new Set(records
     .filter((record) => record.deliveryReason === "initial" && record.metadata.noticeId === notice.id)
     .map((record) => record.recipientId));
-  const created = [...new Set(resolvedRecipientIds)].filter(Boolean)
-    .filter((recipientId) => deliveryReason === "resend" || !existingInitialRecipients.has(recipientId))
+  return [...new Set(resolvedRecipientIds)].filter(Boolean)
+    .filter((recipientId) => deliveryReason === "initial" ? !existingInitialRecipients.has(recipientId) : !records.some((record) => record.deliveryReason === "resend" && record.metadata.noticeId === notice.id && record.recipientId === recipientId && record.sentAt === sentAt))
     .map((recipientId) => normalizePushNotification({
       id: crypto.randomUUID(),
       deliveryReason,
@@ -58,9 +73,8 @@ export function createNoticePushNotifications(notice, recipientIds = DEFAULT_NOT
         noticeId: notice.id,
         businessId: notice.businessId,
         targetPath: `notice-detail.html?id=${encodeURIComponent(notice.id)}`,
+        ...(deliveryReason === "resend" ? { alimtalkRequested } : {}),
       },
       sentAt,
     }));
-  if (created.length) saveNoticePushNotifications([...records, ...created]);
-  return created;
 }

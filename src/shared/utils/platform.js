@@ -34,11 +34,7 @@ export function observeActivePlatform(onChange) {
   return () => mediaQuery.removeEventListener?.("change", handleChange);
 }
 
-export function isAppPlatform(platform = getActivePlatform()) {
-  return platform === PLATFORM.APP;
-}
-
-function getDeclaredPlatform() {
+export function getDeclaredPlatform() {
   const documentPlatform = normalizePlatform(document.documentElement?.dataset.runtimePlatform);
   if (documentPlatform) {
     return documentPlatform;
