@@ -506,21 +506,10 @@
 }
 
 .notice-app__detail-photos {
-  display: grid;
   gap: 6px;
   padding: 0;
   margin: 0 0 20px;
   list-style: none;
-}
-
-.notice-app__detail-photos[data-count="2"] {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.notice-app__detail-photos[data-count="3"],
-.notice-app__detail-photos[data-count="4"],
-.notice-app__detail-photos[data-count="5"] {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .notice-app__detail-photos li {

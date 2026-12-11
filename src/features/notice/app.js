@@ -187,7 +187,17 @@ function createDraftScreen(state, render) {
 
 function closeCompose(state, render) {
   if (state.draftDirty) { state.modal = "notice-leave-create"; render(); }
-  else go(state.editingDraftId ? "notice-drafts.html" : state.editingNoticeId ? "notice-detail.html" : "index.html", state.editingNoticeId ? { id: state.editingNoticeId, fromEdit: "1" } : {});
+  else leaveCompose(state, render);
+}
+
+function leaveCompose(state, render) {
+  if (state.editingNoticeId) {
+    if (canOpenNotice(state, render, state.editingNoticeId, "sent")) {
+      go("notice-detail.html", { id: state.editingNoticeId });
+    }
+    return;
+  }
+  go(state.editingDraftId ? "notice-drafts.html" : "index.html");
 }
 
 function openPhoto(state, render, index, context = "draft", fromAll = false) {
@@ -316,7 +326,7 @@ function createDetailScreen(state, render) {
   const rate = getNoticeReadRate(readers);
   const read = action(`열람률 ${rate}% 〉`, "open-notice-readers", () => { state.readerTab = "unread"; state.modal = "notice-readers"; render(); }, { className: "text-button notice-app__read-rate", dataTargetModal: "notice-readers" });
   const photos = (notice.photos || []).filter((photo) => photo.previewUrl).slice(0, NOTICE_PHOTO_LIMIT);
-  const photoList = photos.length ? el("ul", { className: "notice-app__detail-photos", dataArea: "noticeDetailPhotos", dataCount: photos.length }, photos.map((photo, index) => el("li", {}, [action(null, "open-notice-photo", () => openPhoto(state, render, index, "notice"), { className: "notice-app__thumbnail", ariaLabel: `${photo.name} 상세보기`, dataTargetModal: "notice-photo-detail" }, [el("img", { src: photo.previewUrl, alt: photo.name })])]))) : null;
+  const photoList = photos.length ? el("ul", { className: "notice-detail-photos notice-app__detail-photos", dataArea: "noticeDetailPhotos", dataCount: photos.length }, photos.map((photo, index) => el("li", {}, [action(null, "open-notice-photo", () => openPhoto(state, render, index, "notice"), { className: "notice-app__thumbnail", ariaLabel: `${photo.name} 상세보기`, dataTargetModal: "notice-photo-detail" }, [el("img", { src: photo.previewUrl, alt: photo.name })])]))) : null;
   const content = el("main", { className: "notice-app__detail", dataArea: "noticeDetail", dataEntity: "notice", dataEntityId: notice.id }, [
     el("div", { className: "notice-app__detail-meta" }, [el("time", { text: dateText(notice.createdAt, true), dateTime: notice.createdAt }), read]),
     el("section", { className: "notice-app__detail-title", dataArea: "noticeTitle" }, [el("h2", { text: notice.title })]),
@@ -439,7 +449,7 @@ function createLeaveAlert(state, render) {
     el("p", { text: "작성된 내용은 저장되지 않습니다." }),
     el("div", { className: "feedback-alert__actions" }, [
       action("닫기", "close-leave-notice", () => cancelModal(state, render), { className: "button button--secondary" }),
-      action("등록 취소", "discard-notice-changes", () => go(state.editingNoticeId ? "notice-detail.html" : state.editingDraftId ? "notice-drafts.html" : "index.html", state.editingNoticeId ? { id: state.editingNoticeId, fromEdit: "1" } : {}), { className: "button" }),
+      action("등록 취소", "discard-notice-changes", () => leaveCompose(state, render), { className: "button" }),
     ]),
   ] });
 }

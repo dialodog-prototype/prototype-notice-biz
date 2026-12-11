@@ -368,7 +368,7 @@ function createDetailScreen(state, render) {
   openReaders.addEventListener("click", () => { state.readerTab = "unread"; state.resendSelectedMemberIds = []; state.resendMessage = ""; state.modal = "notice-readers"; render(); });
   const photos = (notice.photos || []).filter((photo) => photo.previewUrl).slice(0, NOTICE_PHOTO_LIMIT);
   const photoGrid = photos.length
-    ? el("ul", { className: "notice-detail__photos", dataArea: "noticeDetailPhotos", dataCount: String(photos.length) }, photos.map((photo) => el("li", {}, [el("img", { src: photo.previewUrl, alt: photo.name })])))
+    ? el("ul", { className: "notice-detail-photos notice-detail__photos", dataArea: "noticeDetailPhotos", dataCount: String(photos.length) }, photos.map((photo) => el("li", {}, [el("img", { src: photo.previewUrl, alt: photo.name })])))
     : null;
   const content = el("section", { className: "shell__content notice-detail", dataArea: "noticeDetail", dataEntity: "notice", dataEntityId: notice.id }, [
     el("article", { className: "notice-detail__card" }, [
@@ -517,7 +517,7 @@ function createWebComposeScreen(state, render) {
   const cancel = button("취소", "cancel-create");
   cancel.addEventListener("click", () => {
     if (state.draftDirty) { state.modal = "notice-leave-create"; render(); }
-    else navigateTo(state.editingNoticeId ? "notice-detail.html" : state.editingDraftId ? "notice-drafts.html" : "index.html", "web", "", state.editingNoticeId ? { id: state.editingNoticeId, fromEdit: "1" } : {});
+    else leaveWebCompose(state, render, "web");
   });
   const saveDraft = button("임시저장", "save-notice-draft", { className: "button button--secondary" });
   const updateDraftButton = () => { saveDraft.disabled = state.submitting || state.submissionComplete || state.photoBusy || Boolean(state.draftLoadError) || !hasNoticeDraftValues(state.draft); };
@@ -545,6 +545,16 @@ function createWebComposeScreen(state, render) {
   return createWebShell(state.screen, editing ? "공지사항 수정" : "공지사항 등록", content, el("div", { className: "notice-compose__actions", dataArea: "noticeSendActions" }, [el("div", { className: "cluster" }, [cancel, editing ? null : saveDraft, sendNow])]), state, render);
 }
 
+
+function leaveWebCompose(state, render, platform) {
+  if (state.editingNoticeId) {
+    if (canOpenNotice(state, render, state.editingNoticeId, "sent")) {
+      navigateTo("notice-detail.html", platform, state.editingNoticeId);
+    }
+    return;
+  }
+  navigateTo(state.editingDraftId ? "notice-drafts.html" : "index.html", platform);
+}
 
 function createWebNavigation(state, render) {
   const profile = el("div", { className: "profileWrap", dataArea: "businessProfile" }, [
@@ -621,7 +631,7 @@ function createModal(state, platform, render) {
     const confirm = button(isLeave ? "등록 취소" : "삭제", isLeave ? "discard-notice-changes" : "confirm-delete");
     confirm.addEventListener("click", () => {
       if (isLeave) {
-        navigateTo(state.editingNoticeId ? "notice-detail.html" : state.editingDraftId ? "notice-drafts.html" : "index.html", platform, "", state.editingNoticeId ? { id: state.editingNoticeId, fromEdit: "1" } : {});
+        leaveWebCompose(state, render, platform);
         return;
       }
       if (commit(state, render, () => { state.notices = state.notices.filter((item) => item.id !== state.selectedId); })) navigateTo("index.html", platform);
