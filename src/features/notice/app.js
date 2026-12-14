@@ -482,11 +482,10 @@ function createPhotoDetail(state, render) {
   state.photoIndex = Math.max(0, Math.min(state.photoIndex, photos.length - 1));
   const photo = photos[state.photoIndex];
   const close = compactAction("×", "사진 상세보기 닫기", "close-notice-photo-detail", () => { state.modal = state.photoReturn; render(); });
-  const save = action("저장", "download-notice-photo", () => {
-    if (!photo) return;
-    const link = el("a", { href: photo.previewUrl, download: photo.name || "notice-photo" });
-    document.body.append(link); link.click(); link.remove();
-  }, { disabled: !photo });
+  const save = action("저장", "open-notice-photo-save-options", () => {
+    state.modal = "notice-photo-save-options";
+    render();
+  }, { disabled: !photo, dataTargetModal: "notice-photo-save-options" });
   const body = el("div", { className: "notice-app__photo-stage", dataArea: "noticePhotoDetail" }, [photo ? el("img", { src: photo.previewUrl, alt: photo.name }) : empty("사진이 없습니다.")]);
   const move = (direction) => { const index = state.photoIndex + direction; if (index >= 0 && index < photos.length) { state.photoIndex = index; render(); } };
   let touchStart = 0;
@@ -498,14 +497,44 @@ function createPhotoDetail(state, render) {
   return node;
 }
 
+function createPhotoSaveOptions(state, render) {
+  const photos = getPhotos(state);
+  const currentPhoto = photos[state.photoIndex];
+  const close = () => {
+    state.modal = "notice-photo-detail";
+    render();
+  };
+  const download = (selection) => {
+    for (const photo of selection) {
+      const link = el("a", { href: photo.previewUrl, download: photo.name || "notice-photo" });
+      document.body.append(link);
+      link.click();
+      link.remove();
+    }
+    close();
+  };
+  const sheet = bottomSheet(state, "notice-photo-save-options", "사진 저장 옵션", [
+    action("이 사진만 저장", "download-notice-photo", () => download([currentPhoto]), { className: "notice-app__sheet-action", disabled: !currentPhoto }),
+    action("모두 저장", "download-all-notice-photos", () => download(photos), { className: "notice-app__sheet-action", disabled: !photos.length }),
+    action("닫기", "close-notice-photo-save-options", close, { className: "button button--secondary notice-app__photo-save-close" }),
+  ], "notice-photo-detail");
+  sheet.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") close();
+  });
+  return sheet;
+}
+
 export function createAppNoticeOverlays(state, render) {
   if (!state.modal) return [];
   if (state.modal === "notice-publish-alert") return [createNoticeNotificationConfirmation(state, "app", render, () => go("index.html"))];
   if (state.modal === "notice-photo-all") return [createPhotoAll(state, render)];
-  if (state.modal === "notice-photo-detail") {
+  const savingPhoto = state.modal === "notice-photo-save-options";
+  if (state.modal === "notice-photo-detail" || savingPhoto) {
     const gallery = state.photoReturn ? createPhotoAll(state, render) : null;
     if (gallery) gallery.inert = true;
-    return [...(gallery ? [gallery] : []), createPhotoDetail(state, render)];
+    const viewer = createPhotoDetail(state, render);
+    if (savingPhoto) viewer.inert = true;
+    return [gallery, viewer, savingPhoto ? createPhotoSaveOptions(state, render) : null].filter(Boolean);
   }
   const factories = {
     "notice-drafts-delete-alert": createDeleteDraftAlert,
