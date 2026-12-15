@@ -846,3 +846,18 @@
   justify-content: space-between;
   padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
 }
+
+.notice-app__bottomsheet[data-modal="notice-photo-save-options"] {
+  padding: 8px 12px calc(12px + env(safe-area-inset-bottom));
+  border-radius: 6px 6px 0 0;
+}
+
+.notice-app__bottomsheet[data-modal="notice-photo-save-options"] .notice-app__sheet-action {
+  min-height: 50px;
+  border-bottom: 0;
+}
+
+.notice-app__photo-save-close {
+  width: 100%;
+  margin-top: 4px;
+}

@@ -74,6 +74,7 @@ project/
 
 ### App notice detail and lookup errors
 
+- The App photo viewer's `저장` button opens `notice-photo-save-options`, hosted by `notice-photo-detail`. Users can save the current photo, save all photos in viewer order, or close the sheet. Each action returns to the same photo. The static prototype requests file downloads through the browser.
 - Display photos in saved order. One photo takes the full photo area width. Two or three photos share one row in equal-width columns. Four photos fill one row in four equal-width columns. With five photos, the first four fill the first row and the fifth occupies the first column of the second row at the same width. Column widths share the space remaining after gaps. Tapping a photo opens its viewer.
 - Check the target before opening a notice from the list, opening edit from the action sheet, resuming a draft, or returning from edit on cancel. On lookup error, show a toast on the screen where the action started and keep that screen and its inputs available. When the lookup confirms deletion or expiry, show the deletion alert there.
 
