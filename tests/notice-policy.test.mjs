@@ -111,12 +111,13 @@ test("resend skips members who read, entered cooldown, or left after selection",
   reset();
   values.set(NOTICE_STORAGE_KEY, JSON.stringify([record("notice")]));
   const state = createNoticeState();
-  state.resendSelectedMemberIds = ["read", "blocked", "left", "eligible"];
+  state.resendSelectedMemberIds = ["read", "blocked", "left", "eligible", "new"];
   const recentlySent = new Date().toISOString();
   values.set(NOTICE_STORAGE_KEY, JSON.stringify([record("notice", {
+    recipientMemberIds: ["read", "blocked", "left", "eligible"],
     readAtByMemberId: { read: recentlySent }, sentAtByMemberId: { blocked: recentlySent },
   })]));
-  const members = ["read", "blocked", "eligible"].map((id) => ({ id }));
+  const members = ["read", "blocked", "eligible", "new"].map((id) => ({ id }));
 
   state.resendToSelectedMembers("notice", members, { alimtalkRequested: true });
 
@@ -134,17 +135,22 @@ test("resend skips members who read, entered cooldown, or left after selection",
   assert.deepEqual(state.resendSelectedMemberIds, []);
 });
 
-test("reader ordering and rate use the same supplied current membership", () => {
+test("reader ordering and rate use publication recipients still connected", () => {
   const members = [
     { id: "late", name: "김보호", createdAt: "2026-02-01T00:00:00Z" },
     { id: "first", name: "강보호", createdAt: "2026-03-01T00:00:00Z" },
     { id: "early", name: "김보호", createdAt: "2026-01-01T00:00:00Z" },
+    { id: "new", name: "박보호" },
   ];
-  const readers = getNoticeReaders({ readAtByMemberId: { departed: "2026-11-01", first: "2026-11-02", early: null } }, members);
+  const readers = getNoticeReaders({
+    recipientMemberIds: ["late", "first", "early", "departed", "disconnected"],
+    readAtByMemberId: { departed: "2026-11-01", first: "2026-11-02", early: null },
+  }, members);
   assert.deepEqual(readers.read.map((member) => member.id), ["first"]);
   assert.deepEqual(readers.unread.map((member) => member.id), ["early", "late"]);
   assert.equal(getNoticeReadRate(readers), 33);
-  assert.equal(getNoticeReadRate(getNoticeReaders({}, [])), 0);
+  assert.deepEqual(getNoticeReaders({}, members), { read: [], unread: [] });
+  assert.equal(getNoticeReadRate(getNoticeReaders({ recipientMemberIds: ["departed"] }, members)), 0);
 });
 
 test("publication always requests push and preserves the Alimtalk selection", async () => {
@@ -158,7 +164,29 @@ test("publication always requests push and preserves the Alimtalk selection", as
   assert.equal(await first, true);
   assert.equal(stored(NOTICE_STORAGE_KEY).length, 1);
   assert.equal(stored(NOTICE_STORAGE_KEY)[0].alimtalkOnPublish, false);
-  assert.ok(stored(NOTICE_PUSH_STORAGE_KEY).length > 0);
+  const recipientIds = stored(NOTICE_PUSH_STORAGE_KEY).map(({ recipientId }) => recipientId);
+  assert.ok(recipientIds.length > 0);
+  assert.deepEqual(stored(NOTICE_STORAGE_KEY)[0].recipientMemberIds, recipientIds);
+});
+
+test("registering a draft replaces its stale audience with publication recipients", async () => {
+  reset();
+  const savedAt = new Date().toISOString();
+  values.set(NOTICE_STORAGE_KEY, JSON.stringify([record("draft", {
+    status: "draft", savedAt, recipientMemberIds: ["former-recipient"],
+  })]));
+  const state = createNoticeState();
+  state.editingDraftId = "draft";
+  state.draft.title = "Register draft";
+
+  assert.equal(await publishNoticeOnce(state, () => {}, () => {}), true);
+  const [notice] = stored(NOTICE_STORAGE_KEY);
+  const recipientIds = stored(NOTICE_PUSH_STORAGE_KEY).map(({ recipientId }) => recipientId);
+  assert.equal(notice.id, "draft");
+  assert.equal(notice.status, "sent");
+  assert.ok(recipientIds.length > 0);
+  assert.ok(!recipientIds.includes("former-recipient"));
+  assert.deepEqual(notice.recipientMemberIds, recipientIds);
 });
 
 test("push storage failure cannot undo a successful notice publication", async () => {
@@ -258,7 +286,8 @@ test("failed resend restores only its own timestamps and can be retried once", (
   assert.equal(stored(NOTICE_PUSH_STORAGE_KEY).length, 1);
 });
 
-test("mixed photo selections include the exact size boundary and preserve batch order", () => {
+test("mixed photo selections allow 30MB but reject one byte over and preserve batch order", () => {
+  assert.equal(NOTICE_PHOTO_MAX_BYTES, 30 * 1024 * 1024);
   const photo = (name, size) => ({ name, type: "image/png", size });
   const result = selectNoticePhotoFiles([photo("oversized", NOTICE_PHOTO_MAX_BYTES + 1), photo("boundary", NOTICE_PHOTO_MAX_BYTES), photo("small", 5)], 3);
   assert.deepEqual(result.files.map((file) => file.name), ["boundary", "small"]);

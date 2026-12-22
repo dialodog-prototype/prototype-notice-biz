@@ -1,6 +1,7 @@
 import { loadNotices, saveNotices, NOTICE_STORAGE_KEY } from "../../shared/storage/notice-storage.js";
 import { loadNoticeNotifyPreference, saveNoticeNotifyPreference } from "../../shared/storage/notice-preference-storage.js";
 import { isNoticeResendBlocked, sortNoticesByCreation, UNKNOWN_NOTICE_ERROR } from "../../shared/services/notice-service.js";
+import { getCurrentNoticeRecipients } from "../../shared/services/notice-members-service.js";
 import { DELETED_NOTICE_ALERT } from "./notice-entry.js";
 
 export function createNoticeState() {
@@ -67,7 +68,7 @@ export function createNoticeState() {
     }
     const selectedIds = new Set(state.resendSelectedMemberIds);
     const now = Date.now();
-    const recipientIds = members.filter(({ id }) => selectedIds.has(id)
+    const recipientIds = getCurrentNoticeRecipients(notice, members).filter(({ id }) => selectedIds.has(id)
       && !notice.readAtByMemberId?.[id] && !isNoticeResendBlocked(notice, id, now)).map(({ id }) => id);
     if (!recipientIds.length) {
       state.resendSelectedMemberIds = [];
@@ -97,7 +98,7 @@ export function createNoticeState() {
     storageErrorVersion: 0,
     resendConfirmOpen: false,
     editingDraftId: "", editingNoticeId: "", draftLoadError: "", searchQuery: "", searchComposing: false,
-    draftSelectionMode: false, selectedDraftIds: [], composeMode: "send", photoBusy: false,
+    draftSelectionMode: false, selectedDraftIds: [], photoBusy: false,
     photoContext: "draft", photoIndex: 0, photoReturn: "", storageError: loadError, draftDirty: false, readerTab: "unread", resendSelectedMemberIds: [], resendMessage: "", toastMessage: "", toastTimer: null,
     notifyOnPublish: loadNoticeNotifyPreference(), submitting: false, submissionComplete: false, submissionPromise: null,
     photoToastMessage: "", photoToastTimer: null,

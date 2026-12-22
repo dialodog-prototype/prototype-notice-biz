@@ -1,6 +1,6 @@
 import { canOpenNotice, DELETED_NOTICE_ALERT } from "./notice-entry.js";
 import { loadNotices } from "../../shared/storage/notice-storage.js";
-import { DEFAULT_NOTICE_MEMBERS } from "../../shared/constants/default-notice-members.js";
+import { DEFAULT_NOTICE_MEMBERS, DEFAULT_NOTICE_RECIPIENT_MEMBER_IDS } from "../../shared/constants/default-notice-members.js";
 import { getNoticeReaders as getReaders, getNoticeReadRate } from "../../shared/services/notice-members-service.js";
 import { getNoticeSentAt, isNoticeResendBlocked, NOTICE_RESEND_COOLDOWN_HOURS, noticeSaveErrorMessage, sortNoticesByCreation, hasNoticeDraftValues, UNKNOWN_NOTICE_ERROR } from "../../shared/services/notice-service.js";
 import { getBulkDraftPublishErrors } from "../../shared/services/notice-draft-service.js";
@@ -314,6 +314,7 @@ function createWebDraftList(state, render) {
       state.notices = state.notices.map((notice) => !ids.has(notice.id) ? notice : {
         ...notice,
         status: "sent",
+        recipientMemberIds: [...DEFAULT_NOTICE_RECIPIENT_MEMBER_IDS],
         alimtalkOnPublish,
         createdAt: notice.createdAt || now,
         sentAt: now,

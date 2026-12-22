@@ -1,10 +1,7 @@
 import { isNoticeDraftExpired } from "../services/notice-draft-service.js";
 import { saveNoticePushDeliveries } from "./notice-push-storage.js";
 import { writeVerifiedCollection } from "./verified-storage.js";
-import {
-  DEFAULT_NOTICE_BUSINESS,
-  DEFAULT_NOTICE_RECIPIENT_MEMBER_IDS,
-} from "../constants/default-notice-members.js";
+import { DEFAULT_NOTICE_BUSINESS } from "../constants/default-notice-members.js";
 
 export const NOTICE_STORAGE_KEY = "prototype-notice-biz:notices";
 const NOTICE_DRAFT_STORAGE_KEY = "prototype-notice-biz:notice-drafts";
@@ -115,7 +112,7 @@ function normalizeNotice(record, fallbackStatus) {
     photos: record.photos || [],
     businessId: record.businessId || DEFAULT_NOTICE_BUSINESS.id,
     businessName: record.businessName || DEFAULT_NOTICE_BUSINESS.name,
-    recipientMemberIds: Array.isArray(record.recipientMemberIds) ? record.recipientMemberIds : [...DEFAULT_NOTICE_RECIPIENT_MEMBER_IDS],
+    recipientMemberIds: Array.isArray(record.recipientMemberIds) ? record.recipientMemberIds : [],
     readAtByMemberId: record.readAtByMemberId && typeof record.readAtByMemberId === "object" ? record.readAtByMemberId : {},
     createdAt: record.createdAt || record.savedAt || record.updatedAt || new Date().toISOString(),
     updatedAt: record.updatedAt || record.savedAt || record.createdAt || new Date().toISOString(),

@@ -53,7 +53,7 @@ export function saveNoticePushDeliveries(deliveries) {
 }
 
 function buildNoticePushRecords(records, notice, recipientIds, deliveryReason, sentAt, alimtalkRequested) {
-  const resolvedRecipientIds = Array.isArray(recipientIds) && recipientIds.length
+  const resolvedRecipientIds = Array.isArray(recipientIds)
     ? recipientIds
     : DEFAULT_NOTICE_RECIPIENT_MEMBER_IDS;
   const existingInitialRecipients = new Set(records
