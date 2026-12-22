@@ -96,7 +96,7 @@ export function publishNoticeOnce(state, render, onSuccess) {
       title: state.draft.title.trim(), content: state.draft.content.trim(), photos: structuredClone(state.draft.photos), status: "sent",
       alimtalkOnPublish: state.notifyOnPublish, updatedAt: now, createdAt: notice.createdAt || state.draft.createdAt || now,
       businessId: notice.businessId || created.businessId, businessName: notice.businessName || created.businessName,
-      recipientMemberIds: notice.recipientMemberIds || created.recipientMemberIds,
+      recipientMemberIds: source && source.status !== "draft" ? source.recipientMemberIds : created.recipientMemberIds,
       sentAt: now,
     });
     if (!source) state.notices.unshift(notice);
@@ -106,6 +106,7 @@ export function publishNoticeOnce(state, render, onSuccess) {
 
 export function createNoticeNotificationConfirmation(state, platform, render, onSuccess, { onResend } = {}) {
   const resending = Boolean(onResend);
+  const title = resending ? "공지 알림 전송" : "공지 등록";
   const checkbox = resending || platform === "web"
     ? el("input", { type: "checkbox", checked: state.notifyOnPublish, dataField: "noticeNotifyOnPublish" })
     : null;
@@ -123,14 +124,14 @@ export function createNoticeNotificationConfirmation(state, platform, render, on
   });
   const publish = el("button", { className: "button", type: resending ? "submit" : "button", text: resending ? "재전송" : "등록", dataAction: resending ? "confirm-resend-notice" : "confirm-publish-notice" });
   const children = [
-    el("h2", { text: "공지 알림 전송" }),
-    el("p", { text: resending ? "선택한 회원에게 앱 푸시 알림을 요청합니다." : "전회원에게 앱 푸시 알림을 요청합니다." }),
+    el("h2", { text: title }),
+    resending ? el("p", { text: "선택한 회원에게 앱 푸시 알림을 요청합니다." }) : null,
     checkbox ? el("label", { className: "notice-publish-alert__option", dataState: state.notifyOnPublish ? "checked" : "unchecked" }, [checkbox, el("span", { text: "알림톡도 함께 전송할게요. (선택)" })]) : null,
     el("footer", { className: resending ? "overlay__actions" : "feedback-alert__actions" }, [close, publish]),
   ];
   if (!resending) {
     publish.addEventListener("click", () => publishNoticeOnce(state, render, onSuccess));
-    return createAlert({ modal: "notice-publish-alert", title: "공지 알림 전송", platform, hostScreen: state.screen, children });
+    return createAlert({ modal: "notice-publish-alert", title, platform, hostScreen: state.screen, children });
   }
   const form = el("form", { className: "overlay", dataModal: "notice-resend-form", dataPlatform: platform, dataHostModal: "notice-readers", ariaLabel: "공지 알림 전송" }, children);
   form.addEventListener("submit", (event) => {

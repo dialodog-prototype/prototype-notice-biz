@@ -41,13 +41,12 @@ function dateTimeText(value, fallback) {
     : fallback;
 }
 
-function header(title, left = null, right = null, home = false, onTitleClick = null) {
-  const titleNode = onTitleClick
-    ? el("h1", {}, [action(title, "open-news-type-options", onTitleClick, { className: "text-button notice-app__header-title", dataTargetModal: "news-type-options" }, [el("span", { ariaHidden: "true", text: "▼" })])])
-    : el("h1", { text: title });
-  return el("header", { className: `notice-app__header${home ? " notice-app__header--home" : ""}`, dataArea: "appHeader" }, [
-    home ? null : el("div", { className: "notice-app__header-start" }, [left]),
-    titleNode,
+function header(title, left = null, right = null, home = false) {
+  const homeClass = home ? " notice-app__header--home" : "";
+  const backClass = home && left ? " notice-app__header--with-back" : "";
+  return el("header", { className: `notice-app__header${homeClass}${backClass}`, dataArea: "appHeader" }, [
+    home && !left ? null : el("div", { className: "notice-app__header-start" }, [left]),
+    title ? el("h1", { text: title }) : null,
     el("div", { className: "notice-app__header-end" }, [right]),
   ]);
 }
@@ -93,18 +92,61 @@ export function createAppNoticeScreen(state, render) {
   return createHomeScreen(state, render);
 }
 
-function createNavigation() {
-  return el("nav", { className: "notice-app__navigation", dataArea: "appNavigation", ariaLabel: "하단 메뉴" }, [
-    el("ul", {}, ["일정", "소식", "회원", "더보기"].map((label) => {
-      const navigation = label === "소식"
-        ? action(label, "open-report-home", () => go("report-home.html"), { className: "text-button notice-app__navigation-button", dataState: "active", ariaCurrent: "page", dataTargetScreen: "report-home" })
+function createNavigation(activeTab = "알림장") {
+  const destinations = {
+    "알림장": { path: "report-home.html", target: "report-home" },
+    "더보기": { path: "more.html", target: "more" },
+  };
+  return el("nav", { className: "app__navigation", dataArea: "appNavigation", ariaLabel: "하단 메뉴" }, [
+    el("ul", {}, ["일정", "알림장", "회원", "더보기"].map((label) => {
+      const destination = destinations[label];
+      const active = label === activeTab;
+      const className = "text-button app__navigation-button";
+      const navigation = destination && !(active && activeTab === "더보기")
+        ? action(label, `open-${destination.target}`, () => go(destination.path), { className, dataState: active ? "active" : "available", ariaCurrent: active ? "page" : null, dataTargetScreen: destination.target })
+        : activeTab === "더보기"
+        ? el("button", { type: "button", text: label, className, dataState: active ? "active" : null, ariaCurrent: active ? "page" : null })
         : el("span", {
-          className: "text-button notice-app__navigation-button", text: label,
+          className, text: label,
           dataState: "unavailable", ariaDisabled: "true",
         });
       return el("li", {}, [navigation]);
     })),
   ]);
+}
+
+function staticButton(text, className) {
+  return el("button", { type: "button", text, className });
+}
+
+function moreMenu(labels, area) {
+  return el("ul", { className: "notice-app__more-menu", dataArea: area }, labels.map((label) =>
+    el("li", {}, [staticButton(label, "text-button notice-app__more-row")])
+  ));
+}
+
+export function createAppMoreScreen() {
+  const notifications = staticButton("알림", "text-button notice-app__header-action");
+  const profile = el("section", { className: "notice-app__more-profile", dataArea: "moreProfile", ariaLabel: "계정 정보" }, [
+    el("img", { src: "./img/defaultProfile.svg", alt: "", width: 64, height: 64 }),
+    el("div", {}, [el("span", { text: "아이디" }), el("strong", { text: "chohj1948" })]),
+  ]);
+  const shortcuts = el("ul", { className: "notice-app__more-shortcuts", dataArea: "moreShortcuts" }, [
+    el("li", {}, [staticButton("이용권", "button button--secondary")]),
+    el("li", {}, [staticButton("태그 관리", "button button--secondary")]),
+    el("li", {}, [action("공지 관리", "open-notice-list", () => go("index.html"), {
+      className: "button button--secondary", dataTargetScreen: "notice-list",
+    })]),
+  ]);
+  const content = el("section", { className: "notice-app__more-content", dataArea: "moreContent" }, [
+    profile,
+    shortcuts,
+    moreMenu(["자주 묻는 질문", "카톡 문의"], "moreSupport"),
+    moreMenu(["공지사항 & 새소식", "개인정보 처리 방침", "서비스 이용약관"], "moreInformation"),
+    staticButton("로그아웃", "text-button notice-app__more-logout"),
+  ]);
+  return screen({ screen: "more" }, "더보기", [content, createNavigation("더보기")],
+    header("", null, notifications, true));
 }
 
 function createRecord(record, isDraft = false) {
@@ -139,16 +181,19 @@ function createHomeScreen(state, render) {
   ]);
   const drafts = action("보관함", "open-notice-drafts", () => go("notice-drafts.html"), { className: "text-button notice-app__header-action", dataTargetScreen: "notice-drafts" });
   const create = action("공지사항 등록", "open-create", () => go("notice-create.html"), { className: "notice-app__fab", dataTargetScreen: "notice-create" });
-  return screen(state, "공지사항", [content, create, createNavigation()], header("공지사항", null, drafts, true, () => { state.modal = "news-type-options"; render(); }));
+  const back = action("뒤로가기", "return-to-more", () => go("more.html"), {
+    className: "text-button notice-app__header-action", dataTargetScreen: "more",
+  });
+  return screen(state, "공지사항", [content, create], header("공지사항", back, drafts, true));
 }
 
-export function createAppReportHome(state, render) {
+export function createAppReportHome() {
   const content = el("main", { className: "notice-app__home", dataArea: "reportHome", dataState: "empty" }, [
     empty("작성된 알림장이 없습니다."),
   ]);
   const drafts = el("button", { className: "text-button notice-app__header-action", type: "button", text: "보관함", disabled: true, dataState: "unavailable" });
   const create = el("button", { className: "notice-app__fab", type: "button", text: "알림장 등록", disabled: true, dataState: "unavailable" });
-  return screen({ ...state, screen: "report-home" }, "알림장", [content, create, createNavigation()], header("알림장", null, drafts, true, () => { state.modal = "news-type-options"; render(); }));
+  return screen({ screen: "report-home" }, "알림장", [content, create, createNavigation()], header("알림장", null, drafts, true));
 }
 
 function createDraftScreen(state, render) {
@@ -216,44 +261,33 @@ function removePhoto(state, render, index) {
 
 function createComposeScreen(state, render) {
   const editing = state.screen === "notice-edit";
-  const savingDraft = !editing && state.composeMode === "draft";
   const title = editing ? "공지사항 수정" : "공지사항 등록";
-  const submitDisabled = () => !editing && (state.submitting || state.submissionComplete || state.photoBusy || Boolean(state.draftLoadError) || (savingDraft && !hasNoticeDraftValues(state.draft)));
-  const submit = action(editing ? "완료" : savingDraft ? "저장" : "등록", "submit-app-notice", () => {
-    if (submitDisabled()) return;
+  const submissionBlocked = () => state.submitting || state.submissionComplete || state.photoBusy || Boolean(state.draftLoadError);
+  const draftSaveBlocked = () => submissionBlocked() || !hasNoticeDraftValues(state.draft);
+  const submit = action(editing ? "완료" : "등록", "submit-app-notice", () => {
+    if (submissionBlocked()) return;
     if (editing) {
       saveNoticeEditOnce(state, render, state.editingNoticeId, () => go("notice-detail.html", { id: state.editingNoticeId }));
-    } else if (savingDraft) {
-      saveNoticeDraftOnce(state, render, () => go("notice-drafts.html", { saved: "1" }));
     } else {
       requestNoticePublish(state, render);
     }
   }, {
     className: editing ? "text-button notice-app__header-action" : "button",
-    disabled: submitDisabled(),
-    dataTargetModal: editing || savingDraft ? null : "notice-publish-alert",
-    dataTargetScreen: editing ? "notice-detail" : savingDraft ? "notice-drafts" : null,
+    disabled: submissionBlocked(),
+    dataTargetModal: editing ? null : "notice-publish-alert",
+    dataTargetScreen: editing ? "notice-detail" : null,
   });
+  const saveDraft = editing ? null : action("임시 저장", "save-notice-draft", () => {
+    if (!draftSaveBlocked()) saveNoticeDraftOnce(state, render, () => go("notice-drafts.html", { saved: "1" }));
+  }, { className: "button button--secondary", disabled: draftSaveBlocked(), dataTargetScreen: "notice-drafts" });
   const close = compactAction("×", "등록 화면 닫기", "close-notice-create", () => closeCompose(state, render));
-  const modes = editing ? null : el("div", { className: "notice-app__compose-tabs", dataArea: "noticeComposeMode", role: "group", ariaLabel: "등록 방식" }, [
-    { id: "send", label: "바로 등록" },
-    { id: "draft", label: "임시 저장" },
-  ].map(({ id, label }) => {
-    const selected = state.composeMode === id;
-    return action(label, `select-notice-${id}-mode`, () => {
-      if (selected || state.submitting || state.submissionComplete) return;
-      state.composeMode = id;
-      state.validation = "";
-      render();
-    }, { ariaPressed: selected, dataState: selected ? "active" : "inactive" });
-  }));
-  const titleInput = el("input", { className: "field__control", type: "text", value: state.draft.title, placeholder: "공지 제목을 입력해 주세요.", dataField: "noticeTitle", ariaRequired: !savingDraft, ariaInvalid: Boolean(state.validation) });
+  const titleInput = el("input", { className: "field__control", type: "text", value: state.draft.title, placeholder: "공지 제목을 입력해 주세요.", dataField: "noticeTitle", ariaRequired: editing, ariaInvalid: Boolean(state.validation) });
   const contentInput = el("textarea", { className: "notice-app__content-input", value: state.draft.content, placeholder: "최대 1000자까지 입력할 수 있어요.", dataField: "noticeContent" });
   const toast = createToast({ message: state.toastMessage, area: "noticeContentLimitToast" });
   const update = (field, value) => {
     state.draft[field] = value;
     state.draftDirty = true;
-    submit.disabled = submitDisabled();
+    if (saveDraft) saveDraft.disabled = draftSaveBlocked();
   };
   titleInput.addEventListener("input", () => {
     update("title", titleInput.value);
@@ -287,18 +321,16 @@ function createComposeScreen(state, render) {
     dataEntity: editing && !state.draftLoadError ? "notice" : null,
     dataEntityId: editing && !state.draftLoadError ? state.editingNoticeId : null,
   }, [
-    modes,
-
-    el("label", { className: "notice-app__title-field field", dataState: state.validation ? "invalid" : "valid" }, [el("span", { className: "field__label", text: savingDraft ? "공지 제목" : "공지 제목 (필수)" }), titleInput, state.validation ? el("span", { className: "field__message", dataArea: "noticeTitleError", role: "alert", text: state.validation }) : null]),
+    el("label", { className: "notice-app__title-field field", dataState: state.validation ? "invalid" : "valid" }, [el("span", { className: "field__label", text: editing ? "공지 제목 (필수)" : "공지 제목 (등록 시 필수)" }), titleInput, state.validation ? el("span", { className: "field__message", dataArea: "noticeTitleError", role: "alert", text: state.validation }) : null]),
     el("section", { className: "notice-app__media", dataArea: "noticeComposeMedia" }, [
       el("div", { className: "notice-app__media-heading" }, [el("span", { text: `사진 ${state.draft.photos.length}/${NOTICE_PHOTO_LIMIT}` }), allPhotos]),
       input, photoList,
       state.photoBusy ? el("p", { role: "status", text: "사진을 불러오는 중입니다." }) : null,
     ]),
     el("label", { className: "notice-app__content-field" }, [contentInput]),
-    !editing && !savingDraft ? createComposeOptions(state, render) : null,
+    editing ? null : createComposeOptions(state, render),
   ]);
-  const footer = editing ? null : el("footer", { className: "notice-app__compose-actions", dataArea: "noticeSendActions" }, [submit]);
+  const footer = editing ? null : el("footer", { className: "notice-app__compose-actions", dataArea: "noticeSendActions" }, [saveDraft, submit]);
   return screen(state, title, [content, footer, toast, createToast({ message: state.photoToastMessage, area: "noticePhotoErrorToast", platform: "app" })], header(title, close, editing ? submit : null));
 }
 
@@ -454,15 +486,6 @@ function createLeaveAlert(state, render) {
   ] });
 }
 
-function createNewsTypeSheet(state, render) {
-  return bottomSheet(state, "news-type-options", "소식 선택", [
-    el("h2", { text: "소식 선택" }),
-    action("알림장", "select-report-home", () => go("report-home.html"), { className: "notice-app__sheet-action", dataTargetScreen: "report-home" }),
-    action("공지사항", "select-notice-home", () => go("index.html"), { className: "notice-app__sheet-action", dataTargetScreen: "notice-list" }),
-    action("닫기", "close-news-type-options", () => cancelModal(state, render), { className: "notice-app__sheet-action" }),
-  ]);
-}
-
 function getPhotos(state) { return (state.photoContext === "draft" ? state.draft.photos : state.selected()?.photos || []).filter((photo) => photo.previewUrl); }
 
 function createPhotoAll(state, render) {
@@ -539,7 +562,7 @@ export function createAppNoticeOverlays(state, render) {
   const factories = {
     "notice-drafts-delete-alert": createDeleteDraftAlert,
     "notice-actions": createActionSheet, "notice-delete-alert": createDeleteNoticeAlert,
-    "notice-readers": createReadersSheet, "notice-leave-create": createLeaveAlert, "news-type-options": createNewsTypeSheet,
+    "notice-readers": createReadersSheet, "notice-leave-create": createLeaveAlert,
   };
   return factories[state.modal] ? [factories[state.modal](state, render)] : [];
 }

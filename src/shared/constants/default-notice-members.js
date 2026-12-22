@@ -1,7 +1,7 @@
 // Notice member fixtures use booking prototype data. The Nam Sora, Seo Minho,
 // and Jung Doyoon pairs come from prototype-pickdrop-booking-biz.
 // These existing fixtures demonstrate notice readers and push requests; they
-// are not a live member query or a historical recipient snapshot policy.
+// supply the prototype's current membership at publication and reader lookup.
 // See ../../../docs/business-rules.md#member-readers-and-prototype-scope for
 // confirmed current-member requirements and intentionally omitted integrations.
 const PET_NAMES_BY_MEMBER = {

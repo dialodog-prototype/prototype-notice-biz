@@ -30,12 +30,13 @@ project/
 
 | Entrypoint → platform module | Screen root | Canonical parent | Entry controls / overlays |
 |---|---|---|---|
-| `public/index.html` → `src/platforms/index.js` | `notice-list` (Web/App) | None | `open-create` → `notice-create`; `open-detail` → `notice-detail`; App `open-notice-drafts` → `notice-drafts` |
+| `public/index.html` → `src/platforms/index.js` | `notice-list` (Web/App) | None | `open-create` → `notice-create`; `open-detail` → `notice-detail`; App `open-notice-drafts` → `notice-drafts`; App `return-to-more` → `more` |
 | `public/notice-create.html` → `src/platforms/notice-create.js` | `notice-create` (Web/App) | `notice-list` | `notice-leave-create` and `notice-publish-alert` centered alerts; App photo gallery/viewer |
 | `public/notice-detail.html` → `src/platforms/notice-detail.js` | `notice-detail` (Web/App) | `notice-list` | Web `open-edit` → `notice-edit` screen; App `open-notice-actions` → `notice-actions` sheet, then edit route or delete alert; `open-notice-readers` → `notice-readers` |
 | `public/notice-edit.html?id={noticeId}` → `src/platforms/notice-edit.js` | `notice-edit` (Web/App) | `notice-detail` | Prefilled compose layout; completion/cancel → the same notice detail; dirty cancel opens `notice-leave-create` hosted by `notice-edit` |
 | `public/notice-drafts.html` → `src/platforms/notice-drafts.js` | `notice-drafts` (Web/App) | `notice-list` | `open-notice-draft` → `notice-create`; App deletion alert; Web bulk registration and deletion |
-| `public/report-home.html` → `src/platforms/report-home.js` | `report-home` (App only) | None | Existing surrounding-product empty screen; `news-type-options` selects report or notice home |
+| `public/report-home.html` → `src/platforms/report-home.js` | `report-home` (App only) | None | App bottom navigation opens the report home with a static title |
+| `public/more.html` → `src/platforms/more.js` | `more` (App only) | None | App bottom navigation opens More; `open-notice-list` opens the App notice list; support and information appear as separate static menu groups |
 
 | Host and starting state | Trigger and condition | Result | Owner |
 | --- | --- | --- | --- |
@@ -49,15 +50,15 @@ project/
 
 - Notice platform modules call `src/features/notice/notice-renderer.js`; its App branch delegates to `src/features/notice/app.js`. The App-only report module calls `app.js` directly.
 - Overlays usually belong to the active same-platform screen. The gallery photo viewer uses `data-host-modal="notice-photo-all"` and the resend form uses `data-host-modal="notice-readers"` to identify their immediate owners.
-- Message-only leave/delete confirmations use shared alerts. `notice-actions` and `news-type-options` remain contextual action/selection sheets; `notice-readers` is a Web overlay/App bottom sheet.
+- Message-only leave/delete confirmations use shared alerts. `notice-actions` is a contextual action sheet; `notice-readers` is a Web overlay/App bottom sheet.
 - On Web and App, opening a deleted notice or a deleted or expired draft shows the shared `notice-deleted-alert` on the current screen. This includes canceling an open edit whose notice has been deleted. The alert's only action is confirmation. If the currently open record is also gone, confirmation returns to the corresponding list.
 - Web and App edit saved notices through the independent `notice-edit.html?id={noticeId}` route. App navigation includes `platform=app`. Each platform reuses its compose layout and labels the save button `완료`.
 - `src/features/notice/notice-state.js` coordinates state and storage observation. Only modules under `src/shared/storage/` access localStorage; `notice-preference-storage.js` owns the remembered notification choice.
 - `notice-compose.js` owns compose submissions and the publish confirmation. `notice-photos.js` coordinates validated attachments and attachment error toasts. Shared services own file limits and shared components own alert and toast structure and timing.
-- `send-notice-now` (Web) and the immediate registration mode of `submit-app-notice` (App) open `notice-publish-alert`. `confirm-publish-notice` performs the single publication.
-- App notice creation keeps the mode switches in `noticeComposeMode` and places a single `submit-app-notice` in the bottom `noticeSendActions` footer. In draft mode, it saves the draft and opens `notice-drafts`.
+- `send-notice-now` (Web) and `submit-app-notice` (App registration) open `notice-publish-alert` titled `공지 등록`. `confirm-publish-notice` performs the single publication.
+- App notice creation places `save-notice-draft` and `submit-app-notice` in the bottom `noticeSendActions` footer. Saving a draft opens `notice-drafts`.
 - Web and App show a notice notification form above the reader list before resending. Web uses an overlay and App uses a bottom sheet. The form has an Alimtalk checkbox, a close action, and a resend action. Closing it preserves the selected members.
-- The publish confirmation stays centered on both platforms. Web is an explicit exception to the message-and-buttons-only alert rule and includes `data-field="noticeNotifyOnPublish"` for optional Alimtalk only. App owns this field as an accessible switch in `noticeComposeOptions` beneath the compose body for immediate registration. Its confirmation has no notification input. Both platforms explain mandatory app push independently. Notices have no scheduling menu or route.
+- The publish confirmation stays centered on both platforms and has no body message. Web is an explicit exception to the message-and-buttons-only alert rule and includes `data-field="noticeNotifyOnPublish"` for optional Alimtalk only. App owns this field as an accessible switch in `noticeComposeOptions` beneath the compose body for immediate registration. Its confirmation has no notification input. Notices have no scheduling menu or route.
 - Both notice lists use `noticeSearch` as the search region and input field. Searching preserves focus and composition input and resets Web pagination. The App shows one list in creation order. Clearing the input restores all published records, and a nonempty query with no matches shows a distinct empty state.
 - The App compose option shows `알림톡 전송` when enabled and `알림톡 미전송` when disabled.
 
